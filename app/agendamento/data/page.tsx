@@ -77,6 +77,9 @@ export default function DatePage() {
   });
   const [professionalId, setProfessionalId] = useState("");
   const [serviceId, setServiceId] = useState("");
+  const [workingDays, setWorkingDays] = useState<number[]>([]);
+  const [loadingSchedule, setLoadingSchedule] = useState(true);
+  const [scheduleError, setScheduleError] = useState("");
   const [busyIntervals, setBusyIntervals] = useState<BusyInterval[]>([]);
   const [serviceDuration, setServiceDuration] = useState(0);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
@@ -102,6 +105,63 @@ export default function DatePage() {
       getStoredId("thawblack-selected-service")
     );
   }, []);
+
+  useEffect(() => {
+    if (!professionalId) return;
+
+    let cancelled = false;
+
+    async function loadProfessionalSchedule() {
+      setLoadingSchedule(true);
+      setScheduleError("");
+
+      const { data, error } = await supabase
+        .from("professional_schedules")
+        .select("day_of_week, is_open, opening_time, closing_time")
+        .eq("professional_id", professionalId);
+
+      if (cancelled) return;
+
+      if (error) {
+        console.error("Erro ao consultar escala:", error);
+        setWorkingDays([]);
+        setScheduleError(
+          "Não foi possível consultar os dias de trabalho deste profissional.",
+        );
+        setLoadingSchedule(false);
+        return;
+      }
+
+      const openDays = (data ?? [])
+        .filter(
+          (schedule) =>
+            schedule.is_open &&
+            schedule.opening_time &&
+            schedule.closing_time,
+        )
+        .map((schedule) => schedule.day_of_week);
+
+      setWorkingDays(openDays);
+      setLoadingSchedule(false);
+    }
+
+    loadProfessionalSchedule();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [professionalId, supabase]);
+
+  useEffect(() => {
+    if (loadingSchedule || !date) return;
+
+    const selectedDay = new Date(`${date}T12:00:00`).getDay();
+
+    if (!workingDays.includes(selectedDay)) {
+      setDate("");
+      setTime("");
+    }
+  }, [date, loadingSchedule, workingDays]);
 
   useEffect(() => {
     if (!date || !professionalId || !serviceId) {
@@ -172,7 +232,7 @@ export default function DatePage() {
       cancelled = true;
     };
   }, [date, professionalId, serviceId]);
-  
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -235,6 +295,8 @@ export default function DatePage() {
     selected.setHours(0, 0, 0, 0);
 
     if (selected < today) return;
+    if (loadingSchedule) return;
+    if (!workingDays.includes(selected.getDay())) return;
 
     setDate(getDateKey(selected));
     setTime("");
@@ -369,8 +431,16 @@ export default function DatePage() {
                     <button
                       key={day}
                       type="button"
-                      className={`day ${date === key ? "selected" : ""}`}
-                      disabled={currentDay < today}
+                      className={`day ${date === key ? "selected" : ""
+                        } ${!loadingSchedule && !workingDays.includes(currentDay.getDay())
+                          ? "unavailable"
+                          : ""
+                        }`}
+                      disabled={
+                        loadingSchedule ||
+                        currentDay < today ||
+                        !workingDays.includes(currentDay.getDay())
+                      }
                       onClick={() => selectDate(day)}
                       aria-pressed={date === key}
                     >
@@ -379,6 +449,12 @@ export default function DatePage() {
                   );
                 })}
               </div>
+
+              {scheduleError && (
+                <p className="clock-hint" role="alert">
+                  {scheduleError}
+                </p>
+              )}
 
               <p className="selected-date-label">
                 {selectedDate
