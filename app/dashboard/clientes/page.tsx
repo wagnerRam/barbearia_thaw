@@ -1,29 +1,50 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+
+const supabase = createClient();
+
+type AppointmentItem = {
+  id: string;
+  service_name: string;
+  price_snapshot: number;
+  duration_snapshot: number;
+};
 
 type Appointment = {
-  customer: string;
-  phone: string;
-  service: string;
-  professional: string;
-  date: string;
-  time: string;
-  price: number;
+  id: string;
   status: string;
-  notes?: string;
+  start_at: string;
+  end_at: string | null;
+  notes: string | null;
+  professional: {
+    name: string;
+  } | null;
+  items: AppointmentItem[];
 };
 
 type Client = {
   id: string;
   name: string;
   phone: string;
-  createdAt: string;
+  email: string | null;
+  created_at: string;
+  appointments: Appointment[] | null;
 };
 
-const APPOINTMENTS_KEY = "thawblack_appointments_v1";
-const CLIENTS_KEY = "thawblack_clients_v1";
+type ClientView = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  appointments: Appointment[];
+  totalAppointments: number;
+  completedCount: number;
+  totalSpent: number;
+  lastAppointment: Appointment | null;
+};
 
 function normalizePhone(phone: string) {
   return phone.replace(/\D/g, "");
@@ -56,191 +77,222 @@ function formatCurrency(value: number) {
   }).format(value);
 }
 
-function readAppointments(): Appointment[] {
-  try {
-    const saved = localStorage.getItem(APPOINTMENTS_KEY);
-    return saved ? JSON.parse(saved) : [];
-  } catch {
-    return [];
-  }
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+  });
 }
 
-function readClients(): Client[] {
-  try {
-    const saved = localStorage.getItem(CLIENTS_KEY);
-    return saved ? JSON.parse(saved) : [];
-  } catch {
-    return [];
-  }
+function formatTime(value: string) {
+  return new Date(value).toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Sao_Paulo",
+  });
+}
+
+function isCompleted(status: string) {
+  return status.toLowerCase() === "completed";
+}
+
+function getAppointmentTotal(appointment: Appointment) {
+  return (appointment.items ?? []).reduce(
+    (total, item) => total + Number(item.price_snapshot || 0),
+    0
+  );
 }
 
 export default function ClientesPage() {
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [manualClients, setManualClients] = useState<Client[]>([]);
+  const [clients, setClients] = useState<ClientView[]>([]);
   const [search, setSearch] = useState("");
+
   const [modalOpen, setModalOpen] = useState(false);
-  const [selectedPhone, setSelectedPhone] = useState<string | null>(null);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [error, setError] = useState("");
-  const [ready, setReady] = useState(false);
 
-  useEffect(() => {
-    setAppointments(readAppointments());
-    setManualClients(readClients());
-    setReady(true);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const loadClients = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    const { data, error: queryError } = await supabase
+      .from("clients")
+      .select(`
+        id,
+        name,
+        phone,
+        email,
+        created_at,
+        appointments (
+          id,
+          status,
+          start_at,
+          end_at,
+          notes,
+          professional:professionals (
+            name
+          ),
+          items:appointment_items (
+            id,
+            service_name,
+            price_snapshot,
+            duration_snapshot
+          )
+        )
+      `)
+      .order("name", { ascending: true });
+
+    if (queryError) {
+      console.error("Erro ao carregar clientes:", queryError);
+      setError(
+        "Não foi possível carregar os clientes. Verifique as permissões do Supabase."
+      );
+      setLoading(false);
+      return;
+    }
+
+    const databaseClients = (data ?? []) as unknown as Client[];
+
+    const formattedClients: ClientView[] = databaseClients.map((client) => {
+      const appointments = [...(client.appointments ?? [])].sort(
+        (a, b) =>
+          new Date(b.start_at).getTime() -
+          new Date(a.start_at).getTime()
+      );
+
+      const completedAppointments = appointments.filter((appointment) =>
+        isCompleted(appointment.status)
+      );
+
+      const totalSpent = completedAppointments.reduce(
+        (total, appointment) =>
+          total + getAppointmentTotal(appointment),
+        0
+      );
+
+      return {
+        id: client.id,
+        name: client.name,
+        phone: client.phone,
+        email: client.email,
+        appointments,
+        totalAppointments: appointments.length,
+        completedCount: completedAppointments.length,
+        totalSpent,
+        lastAppointment: appointments[0] ?? null,
+      };
+    });
+
+    setClients(formattedClients);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    if (ready) {
-      localStorage.setItem(CLIENTS_KEY, JSON.stringify(manualClients));
-    }
-  }, [manualClients, ready]);
+    loadClients();
+  }, [loadClients]);
 
-  const clients = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        name: string;
-        phone: string;
-        appointments: Appointment[];
-        manual: boolean;
-      }
-    >();
-
-    for (const client of manualClients) {
-      const key = normalizePhone(client.phone);
-
-      if (!key) continue;
-
-      map.set(key, {
-        name: client.name,
-        phone: client.phone,
-        appointments: [],
-        manual: true,
-      });
-    }
-
-    for (const appointment of appointments) {
-      const key = normalizePhone(appointment.phone);
-
-      if (!key) continue;
-
-      const existing = map.get(key);
-
-      if (existing) {
-        existing.appointments.push(appointment);
-
-        if (!existing.name && appointment.customer) {
-          existing.name = appointment.customer;
-        }
-      } else {
-        map.set(key, {
-          name: appointment.customer || "Cliente sem nome",
-          phone: appointment.phone,
-          appointments: [appointment],
-          manual: false,
-        });
-      }
-    }
-
-    return Array.from(map.entries())
-      .map(([key, client]) => {
-        const completed = client.appointments.filter(
-          (item) => item.status === "Concluído"
-        );
-
-        const sorted = [...client.appointments].sort((a, b) => {
-          const dateA = new Date(`${a.date}T${a.time || "00:00"}`).getTime();
-          const dateB = new Date(`${b.date}T${b.time || "00:00"}`).getTime();
-          return dateB - dateA;
-        });
-
-        return {
-          id: key,
-          name: client.name,
-          phone: client.phone,
-          totalAppointments: client.appointments.length,
-          completedCount: completed.length,
-          totalSpent: completed.reduce(
-            (sum, item) => sum + Number(item.price || 0),
-            0
-          ),
-          lastAppointment: sorted[0] ?? null,
-          appointments: sorted,
-          manual: client.manual,
-        };
-      })
-      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  }, [appointments, manualClients]);
-
-  const filteredClients = clients.filter((client) => {
+  const filteredClients = useMemo(() => {
     const term = search.toLowerCase().trim();
+    const phoneTerm = normalizePhone(search);
 
-    return (
-      client.name.toLowerCase().includes(term) ||
-      client.phone.includes(search) ||
-      normalizePhone(client.phone).includes(normalizePhone(search))
-    );
-  });
+    return clients.filter((client) => {
+      return (
+        client.name.toLowerCase().includes(term) ||
+        client.phone.includes(search) ||
+        normalizePhone(client.phone).includes(phoneTerm)
+      );
+    });
+  }, [clients, search]);
 
   const selectedClient = clients.find(
-    (client) => client.id === selectedPhone
+    (client) => client.id === selectedClientId
   );
 
   const totalCompleted = clients.reduce(
-    (sum, client) => sum + client.completedCount,
+    (total, client) => total + client.completedCount,
     0
   );
 
   const totalSpent = clients.reduce(
-    (sum, client) => sum + client.totalSpent,
+    (total, client) => total + client.totalSpent,
     0
   );
 
-  function saveClient(event: React.FormEvent<HTMLFormElement>) {
+  const clientsWithoutAppointments = clients.filter(
+    (client) => client.totalAppointments === 0
+  ).length;
+
+  async function saveClient(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setError("");
 
     const cleanName = name.trim();
-    const cleanPhone = phone.trim();
-    const key = normalizePhone(cleanPhone);
+    const cleanPhone = normalizePhone(phone);
 
-    if (!cleanName || !key) {
+    if (!cleanName || !cleanPhone) {
       setError("Preencha o nome e o telefone.");
       return;
     }
 
-    if (key.length < 10 || key.length > 13) {
+    if (cleanPhone.length < 10 || cleanPhone.length > 13) {
       setError("Informe um telefone válido com DDD.");
       return;
     }
 
-    const existing = clients.find(
-      (client) => client.id === key
+    const existingClient = clients.find(
+      (client) =>
+        normalizePhone(client.phone) === cleanPhone
     );
 
-    if (existing) {
+    if (existingClient) {
       setError(
-        `Este telefone já está cadastrado para ${existing.name}.`
+        `Este telefone já está cadastrado para ${existingClient.name}.`
       );
       return;
     }
 
-    const newClient: Client = {
-      id: crypto.randomUUID(),
-      name: cleanName,
-      phone: cleanPhone,
-      createdAt: new Date().toISOString(),
-    };
+    setSaving(true);
 
-    setManualClients((current) => [...current, newClient]);
-    setModalOpen(false);
+    const { error: insertError } = await supabase
+      .from("clients")
+      .insert({
+        name: cleanName,
+        phone: cleanPhone,
+      });
+
+    if (insertError) {
+      // Exibe os detalhes do erro retornado pelo Supabase no Console.
+      console.error("Erro ao cadastrar cliente:", {
+        message: insertError.message,
+        code: insertError.code,
+        details: insertError.details,
+        hint: insertError.hint,
+        properties: Object.getOwnPropertyNames(insertError),
+      });
+
+      setError(
+        insertError.message || "Erro desconhecido ao cadastrar cliente."
+      );
+
+      setSaving(false);
+      return;
+    }
+
     setName("");
     setPhone("");
+    setModalOpen(false);
+    setSaving(false);
+
+    await loadClients();
   }
 
-  if (!ready) {
+  if (loading) {
     return (
       <div className="p-8 text-sm text-[var(--dashboard-text)]">
         Carregando clientes...
@@ -251,12 +303,19 @@ export default function ClientesPage() {
   return (
     <div className="min-h-screen bg-[var(--dashboard-bg)] p-4 text-[var(--dashboard-text)] sm:p-6 lg:p-8">
       <div className="mx-auto max-w-[1500px] space-y-6">
+
+        {/* CABEÇALHO */}
+
         <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <p className="text-sm text-[var(--dashboard-text)] opacity-60">
+            <p className="text-sm opacity-60">
               Dashboard / Clientes
             </p>
-            <h1 className="mt-2 text-3xl font-bold">Clientes</h1>
+
+            <h1 className="mt-2 text-3xl font-bold">
+              Clientes
+            </h1>
+
             <p className="mt-2 text-sm opacity-60">
               Gerencie os clientes e acompanhe o histórico de atendimentos.
             </p>
@@ -273,6 +332,22 @@ export default function ClientesPage() {
             Novo cliente
           </button>
         </header>
+
+        {/* ERROS */}
+
+        {error && !modalOpen && (
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
+            {error}
+            <button
+              onClick={loadClients}
+              className="ml-3 underline"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
+        {/* INDICADORES */}
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
@@ -292,8 +367,8 @@ export default function ClientesPage() {
               icon: "R$",
             },
             {
-              label: "Clientes cadastrados manualmente",
-              value: manualClients.length.toString(),
+              label: "Clientes sem agendamentos",
+              value: clientsWithoutAppointments.toString(),
               icon: "＋",
             },
           ].map((item) => (
@@ -302,18 +377,31 @@ export default function ClientesPage() {
               className="rounded-2xl border border-[var(--dashboard-border)] bg-[var(--dashboard-panel)] p-5"
             >
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm opacity-60">{item.label}</p>
-                <span className="text-lg text-[#C9A227]">{item.icon}</span>
+                <p className="text-sm opacity-60">
+                  {item.label}
+                </p>
+
+                <span className="text-lg text-[#C9A227]">
+                  {item.icon}
+                </span>
               </div>
-              <p className="mt-4 text-2xl font-bold">{item.value}</p>
+
+              <p className="mt-4 text-2xl font-bold">
+                {item.value}
+              </p>
             </div>
           ))}
         </section>
 
+        {/* LISTA DE CLIENTES */}
+
         <section className="overflow-hidden rounded-2xl border border-[var(--dashboard-border)] bg-[var(--dashboard-panel)]">
           <div className="flex flex-col gap-4 border-b border-[var(--dashboard-border)] p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-lg font-semibold">Lista de clientes</h2>
+              <h2 className="text-lg font-semibold">
+                Lista de clientes
+              </h2>
+
               <p className="mt-1 text-sm opacity-60">
                 {filteredClients.length} cliente(s) encontrado(s)
               </p>
@@ -321,6 +409,7 @@ export default function ClientesPage() {
 
             <div className="flex w-full items-center gap-3 rounded-xl border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] px-4 sm:max-w-sm">
               <span className="opacity-50">⌕</span>
+
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -335,13 +424,17 @@ export default function ClientesPage() {
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--dashboard-muted)] text-2xl">
                 ♙
               </div>
+
               <h3 className="mt-4 font-semibold">
-                {search ? "Nenhum cliente encontrado" : "Nenhum cliente cadastrado"}
+                {search
+                  ? "Nenhum cliente encontrado"
+                  : "Nenhum cliente cadastrado"}
               </h3>
+
               <p className="mx-auto mt-2 max-w-md text-sm opacity-60">
                 {search
                   ? "Tente buscar por outro nome ou telefone."
-                  : "Os clientes aparecerão aqui quando realizarem agendamentos ou forem cadastrados manualmente."}
+                  : "Os clientes aparecerão aqui quando forem cadastrados ou realizarem agendamentos."}
               </p>
             </div>
           ) : (
@@ -369,10 +462,16 @@ export default function ClientesPage() {
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--dashboard-muted)] text-lg">
                             ♙
                           </div>
+
                           <div>
-                            <p className="font-semibold">{client.name}</p>
+                            <p className="font-semibold">
+                              {client.name}
+                            </p>
+
                             <p className="mt-1 text-xs opacity-50">
-                              {client.manual ? "Cadastro manual" : "Via agendamento"}
+                              {client.totalAppointments === 0
+                                ? "Sem agendamentos"
+                                : "Via agendamento"}
                             </p>
                           </div>
                         </div>
@@ -394,15 +493,13 @@ export default function ClientesPage() {
 
                       <td className="px-5 py-4 opacity-75">
                         {client.lastAppointment
-                          ? new Date(
-                              `${client.lastAppointment.date}T12:00:00`
-                            ).toLocaleDateString("pt-BR")
+                          ? formatDate(client.lastAppointment.start_at)
                           : "—"}
                       </td>
 
                       <td className="px-5 py-4 text-right">
                         <button
-                          onClick={() => setSelectedPhone(client.id)}
+                          onClick={() => setSelectedClientId(client.id)}
                           className="rounded-lg border border-[var(--dashboard-border)] px-3 py-2 text-sm transition hover:border-[#C9A227] hover:text-[#C9A227]"
                         >
                           Histórico
@@ -417,11 +514,13 @@ export default function ClientesPage() {
         </section>
       </div>
 
+      {/* MODAL NOVO CLIENTE */}
+
       {modalOpen && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
+            if (event.target === event.currentTarget && !saving) {
               setModalOpen(false);
             }
           }}
@@ -432,13 +531,18 @@ export default function ClientesPage() {
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-xl font-bold">Novo cliente</h2>
+                <h2 className="text-xl font-bold">
+                  Novo cliente
+                </h2>
+
                 <p className="mt-1 text-sm opacity-60">
                   Cadastro para clientes presenciais.
                 </p>
               </div>
+
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => setModalOpen(false)}
                 className="text-xl opacity-60 hover:opacity-100"
                 aria-label="Fechar"
@@ -452,6 +556,7 @@ export default function ClientesPage() {
                 <label className="mb-2 block text-sm font-medium">
                   Nome completo
                 </label>
+
                 <input
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -466,6 +571,7 @@ export default function ClientesPage() {
                 <label className="mb-2 block text-sm font-medium">
                   Telefone com DDD
                 </label>
+
                 <input
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
@@ -486,28 +592,33 @@ export default function ClientesPage() {
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => setModalOpen(false)}
                 className="rounded-xl border border-[var(--dashboard-border)] px-4 py-3 text-sm"
               >
                 Cancelar
               </button>
+
               <button
                 type="submit"
-                className="rounded-xl bg-[#C9A227] px-5 py-3 text-sm font-semibold text-[#171716] hover:brightness-110"
+                disabled={saving}
+                className="rounded-xl bg-[#C9A227] px-5 py-3 text-sm font-semibold text-[#171716] hover:brightness-110 disabled:opacity-50"
               >
-                Salvar cliente
+                {saving ? "Salvando..." : "Salvar cliente"}
               </button>
             </div>
           </form>
         </div>
       )}
 
+      {/* MODAL HISTÓRICO */}
+
       {selectedClient && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              setSelectedPhone(null);
+              setSelectedClientId(null);
             }
           }}
         >
@@ -517,15 +628,20 @@ export default function ClientesPage() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--dashboard-muted)] text-xl">
                   ♙
                 </div>
+
                 <div>
-                  <h2 className="text-lg font-bold">{selectedClient.name}</h2>
+                  <h2 className="text-lg font-bold">
+                    {selectedClient.name}
+                  </h2>
+
                   <p className="mt-1 text-sm opacity-60">
                     {formatPhone(selectedClient.phone)}
                   </p>
                 </div>
               </div>
+
               <button
-                onClick={() => setSelectedPhone(null)}
+                onClick={() => setSelectedClientId(null)}
                 className="text-2xl opacity-60 hover:opacity-100"
                 aria-label="Fechar histórico"
               >
@@ -535,13 +651,20 @@ export default function ClientesPage() {
 
             <div className="grid grid-cols-2 gap-3 p-5 sm:p-6">
               <div className="rounded-xl bg-[var(--dashboard-muted)] p-4">
-                <p className="text-xs opacity-60">Cortes concluídos</p>
+                <p className="text-xs opacity-60">
+                  Cortes concluídos
+                </p>
+
                 <p className="mt-2 text-xl font-bold">
                   {selectedClient.completedCount}
                 </p>
               </div>
+
               <div className="rounded-xl bg-[var(--dashboard-muted)] p-4">
-                <p className="text-xs opacity-60">Total gasto</p>
+                <p className="text-xs opacity-60">
+                  Total gasto
+                </p>
+
                 <p className="mt-2 text-xl font-bold">
                   {formatCurrency(selectedClient.totalSpent)}
                 </p>
@@ -549,7 +672,9 @@ export default function ClientesPage() {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 sm:px-6">
-              <h3 className="mb-4 font-semibold">Histórico de agendamentos</h3>
+              <h3 className="mb-4 font-semibold">
+                Histórico de agendamentos
+              </h3>
 
               {selectedClient.appointments.length === 0 ? (
                 <p className="rounded-xl border border-[var(--dashboard-border)] p-5 text-sm opacity-60">
@@ -557,29 +682,58 @@ export default function ClientesPage() {
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {selectedClient.appointments.map((appointment, index) => (
+                  {selectedClient.appointments.map((appointment) => (
                     <div
-                      key={`${appointment.date}-${appointment.time}-${index}`}
+                      key={appointment.id}
                       className="rounded-xl border border-[var(--dashboard-border)] p-4"
                     >
                       <div className="flex flex-col justify-between gap-2 sm:flex-row">
                         <div>
-                          <p className="font-semibold">{appointment.service}</p>
-                          <p className="mt-1 text-sm opacity-60">
-                            {appointment.professional}
+                          {appointment.items?.length ? (
+                            appointment.items.map((item) => (
+                              <div key={item.id} className="mb-2">
+                                <p className="font-semibold">
+                                  {item.service_name}
+                                </p>
+
+                                <p className="text-sm opacity-70">
+                                  {formatCurrency(
+                                    Number(item.price_snapshot || 0)
+                                  )}
+                                </p>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="font-semibold">
+                              Serviços não informados
+                            </p>
+                          )}
+
+                          <p className="mt-2 text-sm opacity-60">
+                            {appointment.professional?.name ??
+                              "Profissional não informado"}
                           </p>
+
                           <p className="mt-1 text-sm opacity-60">
-                            {new Date(
-                              `${appointment.date}T12:00:00`
-                            ).toLocaleDateString("pt-BR")}{" "}
-                            {appointment.time}
+                            {formatDate(appointment.start_at)} às{" "}
+                            {formatTime(appointment.start_at)}
                           </p>
                         </div>
+
                         <div className="sm:text-right">
                           <p className="font-semibold">
-                            {formatCurrency(Number(appointment.price || 0))}
+                            {formatCurrency(
+                              getAppointmentTotal(appointment)
+                            )}
                           </p>
-                          <p className="mt-1 text-xs opacity-60">
+
+                          <p
+                            className={`mt-1 text-xs ${
+                              isCompleted(appointment.status)
+                                ? "text-green-500"
+                                : "opacity-60"
+                            }`}
+                          >
                             {appointment.status}
                           </p>
                         </div>

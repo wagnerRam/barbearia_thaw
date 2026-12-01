@@ -29,12 +29,27 @@ type Transaction = {
 
 const supabase = createClient();
 
-function getToday() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
+function dateInSaoPaulo(value: string | Date) {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(date);
+
+    const year = parts.find((part) => part.type === "year")?.value;
+    const month = parts.find((part) => part.type === "month")?.value;
+    const day = parts.find((part) => part.type === "day")?.value;
+
     return `${year}-${month}-${day}`;
+}
+
+function getToday() {
+    return dateInSaoPaulo(new Date());
 }
 
 const currency = (value: number) =>
@@ -65,75 +80,215 @@ export default function FinanceiroPage() {
     useEffect(() => {
 
         async function loadData() {
-
             try {
-                const { data: { session }, error: sessionError } =
-                    await supabase.auth.getSession();
+                const [
+                    paymentsResult,
+                    expensesResult,
+                    revenuesResult,
+                ] = await Promise.all([
+                    supabase
+                        .from("payments")
+                        .select(
+                            "id, appointment_id, amount, status, paid_at, created_at, payment_method"
+                        )
+                        .eq("status", "paid"),
 
-                console.log("[ThawBlack] Verificação de sessão:", {
-                    autenticado: !!session,
-                    usuario: session?.user?.id ?? null,
-                    erro: sessionError?.message ?? null,
-                });
-                const [paymentsResult, expensesResult, revenuesResult] =
-                    await Promise.all([
-                        supabase
-                            .from("payments")
-                            .select("id, appointment_id, amount, status, paid_at, created_at")
-                            .eq("status", "paid"),
-                        supabase
-                            .from("expenses")
-                            .select("id, description, category, amount, expense_date"),
-                        supabase
-                            .from("manual_revenues")
-                            .select("id, description, category, amount, revenue_date"),
-                    ]);
+                    supabase
+                        .from("expenses")
+                        .select(
+                            "id, description, category, amount, expense_date"
+                        ),
+
+                    supabase
+                        .from("manual_revenues")
+                        .select(
+                            "id, description, category, amount, revenue_date"
+                        ),
+                ]);
 
                 if (paymentsResult.error) throw paymentsResult.error;
                 if (expensesResult.error) throw expensesResult.error;
                 if (revenuesResult.error) throw revenuesResult.error;
-                const payments = (paymentsResult.data || []).map((item) => ({
-                    id: item.id,
-                    customer: "Agendamento",
-                    service: "Serviço",
-                    professional: "",
-                    date: item.paid_at || item.created_at,
-                    price: Number(item.amount),
-                    status: "Concluído",
+
+                const paidPayments = paymentsResult.data ?? [];
+                const appointmentIds = [
+                    ...new Set(
+                        paidPayments.map((payment) => payment.appointment_id)
+                    ),
+                ];
+
+                let appointmentsData: {
+                    id: string;
+                    client_id: string;
+                    professional_id: string;
+                }[] = [];
+
+                let clientsData: {
+                    id: string;
+                    name: string;
+                }[] = [];
+
+                let professionalsData: {
+                    id: string;
+                    name: string;
+                }[] = [];
+
+                let itemsData: {
+                    appointment_id: string;
+                    service_name: string;
+                }[] = [];
+
+                if (appointmentIds.length > 0) {
+                    const appointmentsResult = await supabase
+                        .from("appointments")
+                        .select("id, client_id, professional_id")
+                        .in("id", appointmentIds);
+
+                    if (appointmentsResult.error) {
+                        throw appointmentsResult.error;
+                    }
+
+                    appointmentsData = appointmentsResult.data ?? [];
+
+                    const clientIds = [
+                        ...new Set(
+                            appointmentsData
+                                .map((item) => item.client_id)
+                                .filter(Boolean)
+                        ),
+                    ];
+
+                    const professionalIds = [
+                        ...new Set(
+                            appointmentsData
+                                .map((item) => item.professional_id)
+                                .filter(Boolean)
+                        ),
+                    ];
+
+                    const [
+                        clientsResult,
+                        professionalsResult,
+                        itemsResult,
+                    ] = await Promise.all([
+                        clientIds.length > 0
+                            ? supabase
+                                .from("clients")
+                                .select("id, name")
+                                .in("id", clientIds)
+                            : Promise.resolve({ data: [], error: null }),
+
+                        professionalIds.length > 0
+                            ? supabase
+                                .from("professionals")
+                                .select("id, name")
+                                .in("id", professionalIds)
+                            : Promise.resolve({ data: [], error: null }),
+
+                        supabase
+                            .from("appointment_items")
+                            .select("appointment_id, service_name")
+                            .in("appointment_id", appointmentIds),
+                    ]);
+
+                    if (clientsResult.error) throw clientsResult.error;
+                    if (professionalsResult.error) throw professionalsResult.error;
+                    if (itemsResult.error) throw itemsResult.error;
+
+                    clientsData = clientsResult.data ?? [];
+                    professionalsData = professionalsResult.data ?? [];
+                    itemsData = itemsResult.data ?? [];
+                }
+
+                const appointmentsMap = new Map(
+                    appointmentsData.map((item) => [item.id, item])
+                );
+
+                const clientsMap = new Map(
+                    clientsData.map((item) => [item.id, item.name])
+                );
+
+                const professionalsMap = new Map(
+                    professionalsData.map((item) => [item.id, item.name])
+                );
+
+                const servicesMap = new Map<string, string[]>();
+
+                itemsData.forEach((item) => {
+                    const current = servicesMap.get(item.appointment_id) ?? [];
+
+                    if (
+                        item.service_name &&
+                        !current.includes(item.service_name)
+                    ) {
+                        current.push(item.service_name);
+                    }
+
+                    servicesMap.set(item.appointment_id, current);
+                });
+
+                const payments: Appointment[] = paidPayments.map((payment) => {
+                    const appointment = appointmentsMap.get(
+                        payment.appointment_id
+                    );
+
+                    const customer = appointment
+                        ? clientsMap.get(appointment.client_id) ?? "Cliente não identificado"
+                        : "Cliente não identificado";
+
+                    const professional = appointment
+                        ? professionalsMap.get(appointment.professional_id) ?? "Não identificado"
+                        : "Não identificado";
+
+                    const serviceNames = servicesMap.get(payment.appointment_id);
+
+                    return {
+                        id: payment.id,
+                        customer,
+                        service: serviceNames?.length
+                            ? serviceNames.join(" + ")
+                            : "Serviço não identificado",
+                        professional,
+                        date: dateInSaoPaulo(
+                            payment.paid_at || payment.created_at
+                        ),
+                        price: Number(payment.amount),
+                        status: "Concluído",
+                    };
+                });
+
+                const expenses: Transaction[] = (
+                    expensesResult.data ?? []
+                ).map((item) => ({
+                    id: `expense-${item.id}`,
+                    description: item.description,
+                    category: item.category || "Outros",
+                    type: "despesa",
+                    origin: "manual",
+                    amount: Number(item.amount),
+                    date: item.expense_date,
                 }));
 
-                const expenses: Transaction[] = (expensesResult.data || []).map(
-                    (item) => ({
-                        id: `expense-${item.id}`,
-                        description: item.description,
-                        category: item.category || "Outros",
-                        type: "despesa",
-                        origin: "manual",
-                        amount: Number(item.amount),
-                        date: item.expense_date,
-                    })
-                );
-
-                const revenues: Transaction[] = (revenuesResult.data || []).map(
-                    (item) => ({
-                        id: `revenue-${item.id}`,
-                        description: item.description,
-                        category: item.category || "Produtos",
-                        type: "receita",
-                        origin: "manual",
-                        amount: Number(item.amount),
-                        date: item.revenue_date,
-                    })
-                );
+                const revenues: Transaction[] = (
+                    revenuesResult.data ?? []
+                ).map((item) => ({
+                    id: `revenue-${item.id}`,
+                    description: item.description,
+                    category: item.category || "Produtos",
+                    type: "receita",
+                    origin: "manual",
+                    amount: Number(item.amount),
+                    date: item.revenue_date,
+                }));
 
                 setAppointments(payments);
                 setManualTransactions([...revenues, ...expenses]);
+
                 console.log("[ThawBlack Financeiro] Dados carregados:", {
                     payments,
                     expenses,
                     revenues,
                 });
-
             } catch (error) {
                 console.error("Erro ao carregar dados financeiros:", error);
                 setAppointments([]);
@@ -151,12 +306,12 @@ export default function FinanceiroPage() {
             .filter((item) => item.status === "Concluído")
             .map((item) => ({
                 id: `appointment-${item.id}`,
-                description: `${item.service} - ${item.customer}`,
+                description: `${item.service} - ${item.customer} (Barbeiro: ${item.professional})`,
                 category: "Serviços",
                 type: "receita",
                 origin: "automático",
                 amount: Number(item.price) || 0,
-                date: String(item.date).slice(0, 10),
+                date: item.date,
             }));
         return [
             ...automaticTransactions,
@@ -203,7 +358,7 @@ export default function FinanceiroPage() {
         const services = filteredTransactions.filter(
             (item) =>
                 item.type === "receita" &&
-                item.category === "Serviços"
+                item.origin === "automático"
         );
 
         const ticket =
@@ -245,7 +400,7 @@ export default function FinanceiroPage() {
             return { day, receita, despesa };
         });
     }, [filteredTransactions]);
-    
+
     const maxChartValue = Math.max(
         ...chartData.flatMap((item) => [
             item.receita,

@@ -320,12 +320,35 @@ export default function ServicosPage() {
       if (relationError) throw relationError;
 
       await loadServices();
-    } catch (err) {
-      console.error("Erro ao alterar status do serviço:", err);
+    } catch (err: unknown) {
+      // Os erros retornados pelo Supabase podem ter propriedades não enumeráveis.
+      // Por isso, extraímos explicitamente os campos para facilitar o diagnóstico.
+      const errorDetails =
+        err && typeof err === "object"
+          ? Object.fromEntries(
+              Object.getOwnPropertyNames(err).map((key) => [
+                key,
+                (err as Record<string, unknown>)[key],
+              ])
+            )
+          : { value: err };
 
-      setPageError(
-        "Não foi possível alterar o status do serviço."
+      console.error(
+        "Erro ao alterar status do serviço:",
+        errorDetails
       );
+
+      const message =
+        typeof errorDetails.message === "string"
+          ? errorDetails.message
+          : "Não foi possível alterar o status do serviço.";
+
+      const code =
+        typeof errorDetails.code === "string"
+          ? ` (código: ${errorDetails.code})`
+          : "";
+
+      setPageError(`${message}${code}`);
     }
   }
 
