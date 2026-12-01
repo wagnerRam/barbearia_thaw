@@ -338,7 +338,7 @@ export default function ProfissionaisPage() {
                     <button
                         onClick={openNewProfessional}
                         className="flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold hover:opacity-90"
-                        style={{ background: "#C9A227", color: "#171716" }}
+                        style={{ background: "#3F3F46", color: "#FFFFFF" }}
                     >
                         <Plus size={18} />
                         Novo profissional
@@ -463,8 +463,8 @@ export default function ProfissionaisPage() {
                                         <div
                                             className="flex h-12 w-12 items-center justify-center rounded-full"
                                             style={{
-                                                background: "rgba(201,162,39,0.14)",
-                                                color: "#C9A227",
+                                                background: "rgba(115,115,115,0.12)",
+                                                color: "#737373",
                                             }}
                                         >
                                             <UserRound size={24} />
@@ -507,7 +507,7 @@ export default function ProfissionaisPage() {
                                             <CalendarDays
                                                 size={16}
                                                 className="mt-0.5 shrink-0"
-                                                style={{ color: "#C9A227" }}
+                                                style={{ color: "#737373" }}
                                             />
 
                                             <span>
@@ -518,7 +518,7 @@ export default function ProfissionaisPage() {
                                         <div className="flex items-center gap-2 text-sm">
                                             <Clock3
                                                 size={16}
-                                                style={{ color: "#C9A227" }}
+                                                style={{ color: "#737373" }}
                                             />
                                             {professional.startTime} – {professional.endTime}
                                         </div>
@@ -527,7 +527,7 @@ export default function ProfissionaisPage() {
                                             <Scissors
                                                 size={16}
                                                 className="mt-0.5 shrink-0"
-                                                style={{ color: "#C9A227" }}
+                                                style={{ color: "#737373" }}
                                             />
 
                                             <span>
@@ -606,7 +606,7 @@ export default function ProfissionaisPage() {
                             <div>
                                 <p
                                     className="mb-2 text-sm"
-                                    style={{ color: "#C9A227" }}
+                                    style={{ color: "#737373" }}
                                 >
                                     Equipe ThawBlack
                                 </p>
@@ -685,7 +685,7 @@ export default function ProfissionaisPage() {
                                                 type="checkbox"
                                                 checked={services.includes(service)}
                                                 onChange={() => toggleService(service)}
-                                                className="accent-yellow-500"
+                                                className="accent-neutral-500"
                                             />
                                             {service}
                                         </label>
@@ -710,13 +710,13 @@ export default function ProfissionaisPage() {
                                                 className="rounded-lg border px-3 py-2 text-sm"
                                                 style={{
                                                     background: selected
-                                                        ? "rgba(201,162,39,0.16)"
+                                                        ? "rgba(115,115,115,0.16)"
                                                         : "var(--dashboard-bg)",
                                                     color: selected
-                                                        ? "#C9A227"
+                                                        ? "#737373"
                                                         : "var(--dashboard-text)",
                                                     borderColor: selected
-                                                        ? "#C9A227"
+                                                        ? "#737373"
                                                         : "var(--dashboard-border)",
                                                 }}
                                             >
@@ -782,8 +782,8 @@ export default function ProfissionaisPage() {
                                     type="submit"
                                     className="rounded-xl px-5 py-3 text-sm font-semibold"
                                     style={{
-                                        background: "#C9A227",
-                                        color: "#171716",
+                                        background: "#3F3F46",
+                                        color: "#FFFFFF",
                                     }}
                                 >
                                     {editingId
@@ -864,8 +864,8 @@ function StatCard({
                 <div
                     className="rounded-xl p-3"
                     style={{
-                        background: "rgba(201,162,39,0.14)",
-                        color: "#C9A227",
+                        background: "rgba(115,115,115,0.12)",
+                        color: "#737373",
                     }}
                 >
                     {icon}

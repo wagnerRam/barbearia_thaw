@@ -394,8 +394,8 @@ export default function ServicosPage() {
 
           <button
             onClick={openNewService}
-            className="flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition hover:opacity-90"
-            style={{ background: "#C9A227", color: "#171716" }}
+            className="flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition hover:bg-[#4A4A4A]"
+            style={{ background: "#343434", color: "#FFFFFF" }}
           >
             <Plus size={18} />
             Novo serviço
@@ -550,8 +550,8 @@ export default function ServicosPage() {
                     <div
                       className="flex h-11 w-11 items-center justify-center rounded-xl"
                       style={{
-                        background: "rgba(201,162,39,0.14)",
-                        color: "#C9A227",
+                        background: "rgba(133,133,128,0.14)",
+                        color: "#858580",
                       }}
                     >
                       <Scissors size={22} />
@@ -675,7 +675,7 @@ export default function ServicosPage() {
               <div>
                 <div
                   className="mb-2 flex items-center gap-2 text-sm"
-                  style={{ color: "#C9A227" }}
+                  style={{ color: "#858580" }}
                 >
                   <Tag size={16} />
                   Catálogo
@@ -832,7 +832,7 @@ export default function ServicosPage() {
                   type="submit"
                   disabled={saving}
                   className="rounded-xl px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
-                  style={{ background: "#C9A227", color: "#171716" }}
+                  style={{ background: "#343434", color: "#FFFFFF" }}
                 >
                   {saving
                     ? "Salvando..."
@@ -890,8 +890,8 @@ function StatCard({
         <div
           className="rounded-xl p-3"
           style={{
-            background: "rgba(201,162,39,0.14)",
-            color: "#C9A227",
+            background: "rgba(133,133,128,0.14)",
+            color: "#858580",
           }}
         >
           {icon}

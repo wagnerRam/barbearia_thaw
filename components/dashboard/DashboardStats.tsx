@@ -46,19 +46,29 @@ export default function DashboardStats({
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
       {stats.map((stat) => (
         <div
           key={stat.title}
-          className="rounded-xl border border-[var(--dashboard-border)] bg-[var(--dashboard-panel)] p-5"
+          className="min-w-0 rounded-xl border border-[var(--dashboard-border)] bg-[var(--dashboard-panel)] p-4 transition-colors sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <p className="text-sm opacity-60">{stat.title}</p>
-            <span className="text-sm opacity-60">{stat.icon}</span>
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <p className="min-w-0 text-xs leading-relaxed opacity-60 sm:text-sm">
+              {stat.title}
+            </p>
+
+            <span className="shrink-0 text-sm opacity-60">
+              {stat.icon}
+            </span>
           </div>
 
-          <p className="mt-4 text-2xl font-semibold">{stat.value}</p>
-          <p className="mt-1 text-xs opacity-50">{stat.detail}</p>
+          <p className="mt-3 break-words text-xl font-semibold leading-tight tabular-nums sm:mt-4 sm:text-2xl">
+            {stat.value}
+          </p>
+
+          <p className="mt-2 text-[11px] leading-relaxed opacity-50 sm:text-xs">
+            {stat.detail}
+          </p>
         </div>
       ))}
     </div>

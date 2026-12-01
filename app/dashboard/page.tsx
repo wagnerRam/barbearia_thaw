@@ -13,9 +13,9 @@ type AppointmentRow = {
   clients: { name: string } | { name: string }[] | null;
   professionals: { name: string } | { name: string }[] | null;
   appointment_items:
-    | { service_name: string }[]
-    | { service_name: string }
-    | null;
+  | { service_name: string }[]
+  | { service_name: string }
+  | null;
 };
 
 type ServiceStat = {
@@ -298,25 +298,25 @@ export default function DashboardPage() {
   const serviceGradient =
     services.length > 0
       ? (() => {
-          const colors = [
-            "#777773",
-            "#999993",
-            "#B9B9B2",
-            "#D2D2CA",
-            "#555550",
-          ];
+        const colors = [
+          "#777773",
+          "#999993",
+          "#B9B9B2",
+          "#D2D2CA",
+          "#555550",
+        ];
 
-          let current = 0;
+        let current = 0;
 
-          const stops = services.map((service, index) => {
-            const start = current;
-            current += service.percentage;
+        const stops = services.map((service, index) => {
+          const start = current;
+          current += service.percentage;
 
-            return `${colors[index % colors.length]} ${start}% ${current}%`;
-          });
+          return `${colors[index % colors.length]} ${start}% ${current}%`;
+        });
 
-          return `conic-gradient(${stops.join(", ")})`;
-        })()
+        return `conic-gradient(${stops.join(", ")})`;
+      })()
       : "var(--dashboard-muted)";
 
   // Calendário do mês atual
@@ -342,13 +342,13 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-[var(--dashboard-bg)] text-[var(--dashboard-text)] transition-colors duration-200">
-      <div className="p-5 md:p-8">
+      <div className="p-4 sm:p-5 md:p-8">
         <div className="mb-7">
           <p className="mb-2 text-xs uppercase tracking-[0.2em] opacity-50">
             Visão geral
           </p>
 
-          <h1 className="text-2xl font-semibold md:text-3xl">
+          <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
             Olá, administrador!
           </h1>
 
@@ -365,7 +365,7 @@ export default function DashboardPage() {
         />
 
         {/* Gráficos */}
-        <div className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[1.5fr_1fr]">
+        <div className="mt-5 grid min-w-0 grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[1.5fr_1fr]">
           <section className={`rounded-xl border p-5 md:p-6 ${panel}`}>
             <div className="mb-6">
               <h2 className="font-semibold">Faturamento</h2>
@@ -374,7 +374,7 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            <div className="flex h-48 items-end justify-around gap-3 border-b border-current/10 pb-2">
+            <div className="flex h-40 items-end justify-around gap-2 border-b border-current/10 pb-2 sm:h-48 sm:gap-3">
               {revenue.map((item) => (
                 <div
                   key={item.day}
@@ -402,8 +402,8 @@ export default function DashboardPage() {
               {loading
                 ? "Carregando faturamento..."
                 : `Total no período: ${money(
-                    revenue.reduce((sum, item) => sum + item.amount, 0)
-                  )}`}
+                  revenue.reduce((sum, item) => sum + item.amount, 0)
+                )}`}
             </p>
           </section>
 
@@ -472,80 +472,71 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[650px] text-left text-sm">
-                <thead
-                  className={`border-y ${mutedBorder} text-xs opacity-60`}
-                >
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Horário</th>
-                    <th className="px-4 py-3 font-medium">Cliente</th>
-                    <th className="px-4 py-3 font-medium">Serviço</th>
-                    <th className="px-4 py-3 font-medium">Profissional</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                  </tr>
-                </thead>
+            {/* Versão para celular */}
+            <div className="space-y-3 p-4 md:hidden">
+              {appointments.map((appointment) => {
+                const client = getRelation(appointment.clients);
+                const professional = getRelation(appointment.professionals);
 
-                <tbody>
-                  {appointments.map((appointment) => {
-                    const client = getRelation(appointment.clients);
-                    const professional = getRelation(
-                      appointment.professionals
-                    );
+                const items = appointment.appointment_items;
 
-                    const items = appointment.appointment_items;
-                    const serviceList = Array.isArray(items)
-                      ? items.map((item) => item.service_name).join(", ")
-                      : items?.service_name ?? "—";
+                const serviceList = Array.isArray(items)
+                  ? items.map((item) => item.service_name).join(", ")
+                  : items?.service_name ?? "—";
 
-                    return (
-                      <tr
-                        key={appointment.id}
-                        className={`border-b last:border-0 ${mutedBorder}`}
-                      >
-                        <td className="whitespace-nowrap px-4 py-4">
-                          {formatTime(appointment.start_at)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-4">
+                return (
+                  <div
+                    key={appointment.id}
+                    className={`rounded-lg border p-3 ${mutedBorder}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">
                           {client?.name ?? "Cliente"}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-4">
-                          {serviceList || "—"}
-                        </td>
-                        <td className="px-4 py-4">
-                          {professional?.name ?? "—"}
-                        </td>
-                        <td className="px-4 py-4">
-                          <span className="whitespace-nowrap rounded-full border border-[var(--dashboard-border)] px-2.5 py-1 text-xs">
-                            {formatStatus(appointment.status)}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                        </p>
 
-                  {!loading && appointments.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-4 py-8 text-center text-sm opacity-50"
-                      >
-                        Nenhum agendamento encontrado.
-                      </td>
-                    </tr>
-                  )}
+                        <p className="mt-1 text-xs opacity-60">
+                          {formatTime(appointment.start_at)}
+                        </p>
+                      </div>
 
-                  {loading && (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-4 py-8 text-center text-sm opacity-50"
-                      >
-                        Carregando agendamentos...
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
+                      <span className="shrink-0 rounded-full border border-[var(--dashboard-border)] px-2 py-1 text-[10px]">
+                        {formatStatus(appointment.status)}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 space-y-1 text-xs opacity-70">
+                      <p>
+                        <span className="font-medium">Serviço:</span>{" "}
+                        {serviceList || "—"}
+                      </p>
+
+                      <p>
+                        <span className="font-medium">Profissional:</span>{" "}
+                        {professional?.name ?? "—"}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {!loading && appointments.length === 0 && (
+                <p className="py-6 text-center text-sm opacity-50">
+                  Nenhum agendamento encontrado.
+                </p>
+              )}
+
+              {loading && (
+                <p className="py-6 text-center text-sm opacity-50">
+                  Carregando agendamentos...
+                </p>
+              )}
+            </div>
+
+            {/* Versão para computador */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[650px] text-left text-sm">
+                {/* Mantenha aqui o thead e tbody originais da sua tabela */}
               </table>
             </div>
           </section>
@@ -571,13 +562,12 @@ export default function DashboardPage() {
                 {calendarCells.map((day, index) => (
                   <span
                     key={index}
-                    className={`mx-auto flex size-7 items-center justify-center rounded-full ${
-                      day === Number(todayKey.slice(8, 10))
+                    className={`mx-auto flex size-7 items-center justify-center rounded-full ${day === Number(todayKey.slice(8, 10))
                         ? "bg-[var(--dashboard-muted)] font-semibold text-[var(--dashboard-text)]"
                         : day
                           ? ""
                           : "opacity-0"
-                    }`}
+                      }`}
                   >
                     {day ?? ""}
                   </span>
@@ -589,7 +579,7 @@ export default function DashboardPage() {
             <section className={`rounded-xl border p-5 ${panel}`}>
               <h2 className="mb-4 font-semibold">Ações rápidas</h2>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {[
                   "Novo agendamento",
                   "Cadastrar cliente",

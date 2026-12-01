@@ -25,6 +25,7 @@ export default function DashboardShell({
 
   const [lightMode, setLightMode] = useState(false);
   const [themeLoaded, setThemeLoaded] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("thawblack-theme");
@@ -40,6 +41,23 @@ export default function DashboardShell({
       lightMode ? "light" : "dark"
     );
   }, [lightMode, themeLoaded]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [mobileMenuOpen]);
 
   const lastSegment =
     pathname.split("/").filter(Boolean).at(-1) ?? "dashboard";
@@ -57,6 +75,7 @@ export default function DashboardShell({
           : "[--dashboard-bg:#0A0A0A] [--dashboard-panel:#171716] [--dashboard-text:#F1EEE3] [--dashboard-border:#3B3B3F] [--dashboard-muted:#2B2B2E] [--dashboard-hover:#2B2B2E]"
       } bg-[var(--dashboard-bg)] text-[var(--dashboard-text)]`}
     >
+      {/* Menu desktop */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">
         <DashboardSidebar
           activeItem={activeItem}
@@ -64,15 +83,37 @@ export default function DashboardShell({
         />
       </aside>
 
+      {/* Menu mobile */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-[60] lg:hidden">
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            onClick={() => setMobileMenuOpen(false)}
+            className="absolute inset-0 h-full w-full bg-black/60"
+          />
+
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] shadow-2xl">
+            <DashboardSidebar
+              activeItem={activeItem}
+              lightMode={lightMode}
+              mobile
+              onNavigate={() => setMobileMenuOpen(false)}
+            />
+          </div>
+        </div>
+      )}
+
       <div className="min-h-screen min-w-0 lg:ml-64">
         <DashboardHeader
           lightMode={lightMode}
           onToggleTheme={() =>
             setLightMode((current) => !current)
           }
+          onOpenMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="min-w-0">{children}</main>
+        <main className="min-w-0 w-full">{children}</main>
       </div>
     </div>
   );

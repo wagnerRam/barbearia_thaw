@@ -326,7 +326,7 @@ export default function ClientesPage() {
               setError("");
               setModalOpen(true);
             }}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#C9A227] px-5 py-3 font-semibold text-[#171716] transition hover:brightness-110"
+            className="flex items-center justify-center gap-2 rounded-xl bg-[#343434] px-5 py-3 font-semibold text-white transition hover:bg-[#4A4A4A]"
           >
             <span className="text-xl">+</span>
             Novo cliente
@@ -381,7 +381,7 @@ export default function ClientesPage() {
                   {item.label}
                 </p>
 
-                <span className="text-lg text-[#C9A227]">
+                <span className="text-lg text-[#858580]">
                   {item.icon}
                 </span>
               </div>
@@ -500,7 +500,7 @@ export default function ClientesPage() {
                       <td className="px-5 py-4 text-right">
                         <button
                           onClick={() => setSelectedClientId(client.id)}
-                          className="rounded-lg border border-[var(--dashboard-border)] px-3 py-2 text-sm transition hover:border-[#C9A227] hover:text-[#C9A227]"
+                          className="rounded-lg border border-[var(--dashboard-border)] px-3 py-2 text-sm transition hover:border-[#858580] hover:text-[#555550]"
                         >
                           Histórico
                         </button>
@@ -563,7 +563,7 @@ export default function ClientesPage() {
                   required
                   autoFocus
                   placeholder="Ex.: Carlos Oliveira"
-                  className="w-full rounded-xl border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] px-4 py-3 outline-none focus:border-[#C9A227]"
+                  className="w-full rounded-xl border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] px-4 py-3 outline-none focus:border-[#858580]"
                 />
               </div>
 
@@ -578,7 +578,7 @@ export default function ClientesPage() {
                   required
                   inputMode="tel"
                   placeholder="(11) 99999-9999"
-                  className="w-full rounded-xl border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] px-4 py-3 outline-none focus:border-[#C9A227]"
+                  className="w-full rounded-xl border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] px-4 py-3 outline-none focus:border-[#858580]"
                 />
               </div>
 
@@ -602,7 +602,7 @@ export default function ClientesPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-[#C9A227] px-5 py-3 text-sm font-semibold text-[#171716] hover:brightness-110 disabled:opacity-50"
+                className="rounded-xl bg-[#343434] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#4A4A4A] disabled:opacity-50"
               >
                 {saving ? "Salvando..." : "Salvar cliente"}
               </button>

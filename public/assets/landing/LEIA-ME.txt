@@ -1,0 +1,25 @@
+THAWBLACK — LANDING PAGE COM AS 12 FOTOS
+
+INSTALAÇÃO
+1. Faça backup do app/page.tsx atual.
+2. Copie components/landing/LandingPage.tsx para components/landing/ do projeto.
+3. Substitua app/page.tsx pelo arquivo deste pacote.
+4. Copie a pasta public/images/landing/ inteira para public/images/landing/ do projeto.
+
+IMAGENS INCLUÍDAS
+hero.jpg
+letreiro-led-interno.jpg
+ambiente-01.jpg
+ambiente-02.jpg
+corte-01.jpg
+corte-02.jpg
+corte-03.jpg
+barbeiro-01.jpg
+barbeiro-02.jpg
+barbeiro-03.jpg
+barbeiro-04.jpg
+barbeiro-05.jpg
+
+Observação: letreiro-led-interno.jpg mostra o painel de LED localizado dentro da barbearia, não a fachada.
+Os botões de agendamento apontam para /agendamento/servicos.
+Endereço: R. Eugênio Gura, 18 - Americanópolis, São Paulo - SP, 04412-140.

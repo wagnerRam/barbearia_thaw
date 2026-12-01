@@ -497,7 +497,7 @@ export default function FinanceiroPage() {
 
                     <button
                         onClick={() => setShowForm(!showForm)}
-                        className="rounded-lg bg-[#C9A227] px-5 py-3 text-sm font-semibold text-black transition hover:bg-[#dfb52e]"
+                        className="rounded-lg bg-neutral-800 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-700"
                     >
                         + Novo lançamento
                     </button>
@@ -510,7 +510,7 @@ export default function FinanceiroPage() {
                         value={currency(totals.receitas)}
                         detail="Total de entradas"
                         icon="↗"
-                        color="text-emerald-500"
+                        color="text-neutral-500"
                     />
 
                     <StatCard
@@ -518,7 +518,7 @@ export default function FinanceiroPage() {
                         value={currency(totals.despesas)}
                         detail="Total de saídas"
                         icon="↘"
-                        color="text-red-400"
+                        color="text-neutral-500"
                     />
 
                     <StatCard
@@ -526,11 +526,7 @@ export default function FinanceiroPage() {
                         value={currency(totals.lucro)}
                         detail="Receitas menos despesas"
                         icon="R$"
-                        color={
-                            totals.lucro >= 0
-                                ? "text-emerald-500"
-                                : "text-red-400"
-                        }
+                        color="text-neutral-500"
                     />
 
                     <StatCard
@@ -538,7 +534,7 @@ export default function FinanceiroPage() {
                         value={currency(totals.ticket)}
                         detail="Média dos serviços"
                         icon="◎"
-                        color="text-[#C9A227]"
+                        color="text-neutral-500"
                     />
                 </div>
 
@@ -598,7 +594,7 @@ export default function FinanceiroPage() {
                                     value={description}
                                     onChange={(e) => setDescription(e.target.value)}
                                     placeholder="Ex: Compra de materiais"
-                                    className="w-full rounded-lg border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] p-3 text-sm outline-none focus:border-[#C9A227]"
+                                    className="w-full rounded-lg border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] p-3 text-sm outline-none focus:border-neutral-400"
                                 />
                             </div>
                             <div>
@@ -642,7 +638,7 @@ export default function FinanceiroPage() {
                                     value={amount}
                                     onChange={(e) => setAmount(e.target.value)}
                                     placeholder="0,00"
-                                    className="w-full rounded-lg border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] p-3 text-sm outline-none focus:border-[#C9A227]"
+                                    className="w-full rounded-lg border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] p-3 text-sm outline-none focus:border-neutral-400"
                                 />
                             </div>
                             <div>
@@ -660,7 +656,7 @@ export default function FinanceiroPage() {
                             <div className="flex items-end">
                                 <button
                                     type="submit"
-                                    className="w-full rounded-lg bg-[#C9A227] p-3 text-sm font-semibold text-black transition hover:bg-[#dfb52e]"
+                                    className="w-full rounded-lg bg-neutral-800 p-3 text-sm font-semibold text-white transition hover:bg-neutral-700"
                                 >
                                     Salvar lançamento
                                 </button>
@@ -745,7 +741,7 @@ export default function FinanceiroPage() {
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 placeholder="Buscar lançamento..."
-                                className="rounded-lg border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] px-3 py-2 text-sm outline-none focus:border-[#C9A227]"
+                                className="rounded-lg border border-[var(--dashboard-border)] bg-[var(--dashboard-bg)] px-3 py-2 text-sm outline-none focus:border-neutral-400"
                             />
                             <select
                                 value={periodFilter}
@@ -799,7 +795,7 @@ export default function FinanceiroPage() {
                                             <span
                                                 className={`rounded-full px-2.5 py-1 text-xs ${item.origin === "automático"
                                                     ? "bg-blue-500/10 text-blue-400"
-                                                    : "bg-[#C9A227]/10 text-[#C9A227]"
+                                                    : "bg-neutral-500/10 text-neutral-500"
                                                     }`}
                                             >
                                                 {item.origin === "automático"

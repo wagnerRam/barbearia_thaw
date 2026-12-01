@@ -19,11 +19,15 @@ const menuItems = [
 type Props = {
   activeItem?: string;
   lightMode: boolean;
+  mobile?: boolean;
+  onNavigate?: () => void;
 };
 
 export default function DashboardSidebar({
   activeItem,
   lightMode,
+  mobile = false,
+  onNavigate,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -52,16 +56,29 @@ export default function DashboardSidebar({
 
   return (
     <aside
-      className={`hidden min-h-screen w-64 shrink-0 flex-col border-r p-5 lg:flex ${
+      className={`flex h-full min-h-0 w-64 shrink-0 flex-col border-r p-5 ${
         lightMode
           ? "border-[#D8D3C7] bg-white text-[#171716]"
           : "border-[#3B3B3F] bg-[#0A0A0A] text-[#F1EEE3]"
       }`}
     >
       <div className="mb-10">
-        <p className="text-2xl font-semibold tracking-widest">
-          THAWBLACK
-        </p>
+        <div className="flex items-center justify-between">
+          <p className="text-2xl font-semibold tracking-widest">
+            THAWBLACK
+          </p>
+
+          {mobile && (
+            <button
+              type="button"
+              onClick={onNavigate}
+              aria-label="Fechar menu"
+              className="rounded-lg p-2 text-xl opacity-70 hover:bg-black/10 dark:hover:bg-white/10"
+            >
+              ×
+            </button>
+          )}
+        </div>
 
         <p className="mt-1 text-[10px] tracking-[0.25em] opacity-60">
           BARBEARIA & ESCOLA
@@ -82,7 +99,10 @@ export default function DashboardSidebar({
             <button
               key={item.label}
               type="button"
-              onClick={() => router.push(item.path)}
+              onClick={() => {
+                router.push(item.path);
+                onNavigate?.();
+              }}
               aria-current={active ? "page" : undefined}
               className={`flex items-center gap-3 rounded-lg px-4 py-3 text-left text-sm transition ${
                 active
@@ -130,3 +150,4 @@ export default function DashboardSidebar({
     </aside>
   );
 }
+

@@ -346,7 +346,7 @@ export default function AgendamentosPage() {
           --text: var(--dashboard-text, #f1eee3);
           --muted: color-mix(in srgb, var(--dashboard-text, #f1eee3) 60%, transparent);
           --border: var(--dashboard-border, #3b3b3f);
-          --accent: #c9a227;
+          --accent: var(--muted);
           --input: var(--dashboard-bg, #0a0a0a);
           min-height: 100vh;
           padding: 36px;
@@ -374,9 +374,13 @@ export default function AgendamentosPage() {
         .appointments-page button { cursor: pointer; }
         .appointments-page button:disabled { opacity: .5; cursor: wait; }
         .appointments-page .primary {
-          border: 1px solid var(--accent); border-radius: 9px;
-          padding: 12px 17px; background: var(--accent);
-          color: #171716; font-weight: 700;
+          border: 1px solid var(--text); border-radius: 9px;
+          padding: 12px 17px; background: var(--text);
+          color: var(--page); font-weight: 700;
+          transition: opacity .2s ease, background .2s ease;
+        }
+        .appointments-page .primary:hover:not(:disabled) {
+          opacity: .86;
         }
         .appointments-page .secondary {
           border: 1px solid var(--border); border-radius: 8px;
