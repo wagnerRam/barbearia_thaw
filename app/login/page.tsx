@@ -167,7 +167,7 @@ function LoginForm() {
 
             <Link
               href="/primeiro-acesso"
-              className="block w-full rounded-lg border border-green-700 px-4 py-3 text-sm font-semibold text-green-400 transition hover:bg-green-700 hover:text-white"
+              className="!block w-full rounded-lg border border-green-700 px-4 py-3 text-sm font-semibold !text-white transition hover:bg-green-700 hover:!text-white"
             >
               Primeiro acesso
             </Link>
