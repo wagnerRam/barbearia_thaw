@@ -1,10 +1,11 @@
-"use client";
 
+"use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  Play,
   MapPin,
   Menu,
   Scissors,
@@ -42,6 +43,35 @@ export default function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [themeLoaded, setThemeLoaded] = useState(false);
+  const [showVideoCover, setShowVideoCover] = useState(true);
+  const [selectedPhoto, setSelectedPhoto] = useState<{ src: string; alt: string } | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  async function playInterview() {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.currentTime = 0;
+    setShowVideoCover(false);
+
+    try {
+      await video.play();
+    } catch (error) {
+      setShowVideoCover(true);
+      console.error("Não foi possível iniciar o vídeo:", error);
+    }
+  }
+
+  function handleInterviewEnded() {
+    const video = videoRef.current;
+
+    if (video) {
+      video.pause();
+      video.currentTime = 0;
+    }
+
+    setShowVideoCover(true);
+  }
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("thawblack-theme");
@@ -303,17 +333,43 @@ export default function LandingPage() {
             </a>
           </div>
 
-          <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-[var(--border)] bg-black shadow-[var(--shadow)]">
-            <video
-              className="aspect-video h-auto w-full"
-              controls
-              playsInline
-              preload="metadata"
-              aria-label="Entrevista da Thaw no programa Favelas Potência"
-            >
-              <source src="/videos/entrevista-thaw.mp4" type="video/mp4" />
-              Seu navegador não conseguiu reproduzir este vídeo.
-            </video>
+          <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl border border-[var(--border)] bg-black shadow-[var(--shadow)]">
+            <div className="relative">
+              <video
+                ref={videoRef}
+                className="block h-auto w-full"
+                controls={!showVideoCover}
+                playsInline
+                preload="metadata"
+                onEnded={handleInterviewEnded}
+                aria-label="Entrevista da Thaw no programa Favelas Potência"
+              >
+                <source src="/videos/entrevista-thaw.mp4" type="video/mp4" />
+                Seu navegador não conseguiu reproduzir este vídeo.
+              </video>
+
+              {showVideoCover && (
+                <button
+                  type="button"
+                  onClick={playInterview}
+                  aria-label="Assistir entrevista da Thaw"
+                  className="absolute inset-0 flex items-center justify-center bg-black/20"
+                >
+                  <Image
+                    src="/images/capa-entrevista-thaw.png"
+                    alt="Capa da entrevista da Thaw"
+                    fill
+                    priority
+                    sizes="(max-width: 768px) 100vw, 420px"
+                    className="object-cover"
+                  />
+                  <span className="relative z-10 flex h-16 w-16 items-center justify-center rounded-full border-2 border-white bg-black/50 text-white transition hover:scale-105">
+                    <Play size={28} fill="currentColor" />
+                  </span>
+                </button>
+              )}
+            </div>
+
             <div className="px-4 py-3 text-xs text-white/75">
               Participação da Thaw no Favelas Potência
             </div>
@@ -387,20 +443,56 @@ export default function LandingPage() {
 
           <div className="grid auto-rows-[210px] grid-cols-2 gap-3 md:auto-rows-[260px] md:grid-cols-3">
             {photos.map(([file, alt]) => (
-              <div
+              <button
                 key={file}
-                className="relative overflow-hidden rounded-lg bg-[var(--bg)]"
+                type="button"
+                onClick={() => setSelectedPhoto({ src: `/images/${file}`, alt })}
+                aria-label={`Ampliar foto: ${alt}`}
+                className="group relative z-0 block w-full overflow-hidden rounded-lg bg-[var(--bg)] text-left transition-all duration-500 ease-out hover:z-20 hover:scale-110 hover:shadow-2xl focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--text)]"
               >
                 <Image
                   src={`/images/${file}`}
                   alt={alt}
                   fill
                   sizes="(max-width: 768px) 50vw, 33vw"
-                  className="object-cover transition duration-700 hover:scale-105"
+                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                 />
-              </div>
+              </button>
             ))}
           </div>
+
+          {selectedPhoto && (
+            <div
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Foto ampliada"
+              onClick={() => setSelectedPhoto(null)}
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedPhoto(null)}
+                aria-label="Fechar foto ampliada"
+                className="absolute right-5 top-5 z-[101] flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-3xl text-white transition hover:bg-white/30"
+              >
+                ×
+              </button>
+
+              <div
+                className="relative h-[85vh] w-full max-w-6xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <Image
+                  src={selectedPhoto.src}
+                  alt={selectedPhoto.alt}
+                  fill
+                  sizes="100vw"
+                  className="object-contain"
+                  priority
+                />
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
