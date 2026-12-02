@@ -465,10 +465,10 @@ export default function RelatoriosPage() {
 
     monthlySheet["!cols"] = [
       { wch: 22 },
-      { wch: 16 },
-      { wch: 16 },
-      { wch: 16 },
-      { wch: 16 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 18 },
       { wch: 16 },
       { wch: 25 },
     ];
@@ -477,6 +477,53 @@ export default function RelatoriosPage() {
       { wch: 28 },
       { wch: 18 },
     ];
+
+    // Formato monetário brasileiro: mantém os valores como números
+    // para permitir somas, médias e outros cálculos no Excel.
+    const currencyFormat = '"R$" #,##0.00';
+    const integerFormat = '0';
+
+    // Aba "Últimos 12 meses": Receitas, Despesas, Lucro e Ticket médio.
+    for (let row = 2; row <= monthlyData.length + 1; row++) {
+      for (const column of ["B", "C", "D", "E"]) {
+        const cellAddress = `${column}${row}`;
+        const cell = monthlySheet[cellAddress];
+
+        if (cell) {
+          cell.z = currencyFormat;
+        }
+      }
+
+      for (const column of ["F", "G"]) {
+        const cellAddress = `${column}${row}`;
+        const cell = monthlySheet[cellAddress];
+
+        if (cell) {
+          cell.z = integerFormat;
+        }
+      }
+    }
+
+    // Aba "Mês selecionado": aplica moeda somente aos indicadores financeiros.
+    const monetaryIndicators = new Set([
+      "Receitas automáticas",
+      "Receitas manuais",
+      "Receitas totais",
+      "Despesas",
+      "Lucro",
+      "Ticket médio",
+    ]);
+
+    for (let row = 2; row <= selectedData.length + 1; row++) {
+      const indicatorCell = selectedSheet[`A${row}`];
+      const valueCell = selectedSheet[`B${row}`];
+
+      if (!valueCell) continue;
+
+      valueCell.z = monetaryIndicators.has(String(indicatorCell?.v))
+        ? currencyFormat
+        : integerFormat;
+    }
 
     XLSX.utils.book_append_sheet(
       workbook,

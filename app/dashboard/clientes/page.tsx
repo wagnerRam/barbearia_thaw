@@ -47,27 +47,42 @@ type ClientView = {
 };
 
 function normalizePhone(phone: string) {
-  return phone.replace(/\D/g, "");
+  let digits = phone.replace(/\D/g, "");
+
+  // Remove o código do Brasil quando o cliente informar +55 ou 55.
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) {
+    digits = digits.slice(2);
+  }
+
+  return digits;
 }
 
 function formatPhone(phone: string) {
   const digits = normalizePhone(phone);
 
   if (digits.length === 11) {
-    return digits.replace(
-      /^(\d{2})(\d{5})(\d{4})$/,
-      "($1) $2-$3"
-    );
+    return digits.replace(/^(\d{2})(\d{5})(\d{4})$/, "($1) $2-$3");
   }
 
   if (digits.length === 10) {
-    return digits.replace(
-      /^(\d{2})(\d{4})(\d{4})$/,
-      "($1) $2-$3"
-    );
+    return digits.replace(/^(\d{2})(\d{4})(\d{4})$/, "($1) $2-$3");
   }
 
   return phone;
+}
+
+function formatPhoneInput(value: string) {
+  const digits = normalizePhone(value).slice(0, 11);
+
+  if (!digits) return "";
+
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
 function formatCurrency(value: number) {
@@ -240,24 +255,37 @@ export default function ClientesPage() {
       return;
     }
 
-    if (cleanPhone.length < 10 || cleanPhone.length > 13) {
-      setError("Informe um telefone válido com DDD.");
+    if (cleanPhone.length !== 10 && cleanPhone.length !== 11) {
+      setError("Informe um telefone válido com DDD (10 ou 11 dígitos).");
       return;
     }
 
-    const existingClient = clients.find(
-      (client) =>
-        normalizePhone(client.phone) === cleanPhone
+    // Consulta novamente o banco antes de inserir. Assim não dependemos
+    // apenas da lista que está carregada na tela.
+    setSaving(true);
+
+    const { data: databaseClients, error: duplicateCheckError } = await supabase
+      .from("clients")
+      .select("id, name, phone");
+
+    if (duplicateCheckError) {
+      console.error("Erro ao verificar telefone:", duplicateCheckError);
+      setError("Não foi possível verificar se esse telefone já está cadastrado. Tente novamente.");
+      setSaving(false);
+      return;
+    }
+
+    const existingClient = (databaseClients ?? []).find(
+      (client) => normalizePhone(client.phone) === cleanPhone
     );
 
     if (existingClient) {
       setError(
         `Este telefone já está cadastrado para ${existingClient.name}.`
       );
+      setSaving(false);
       return;
     }
-
-    setSaving(true);
 
     const { error: insertError } = await supabase
       .from("clients")
@@ -574,7 +602,7 @@ export default function ClientesPage() {
 
                 <input
                   value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
+                  onChange={(event) => setPhone(formatPhoneInput(event.target.value))}
                   required
                   inputMode="tel"
                   placeholder="(11) 99999-9999"

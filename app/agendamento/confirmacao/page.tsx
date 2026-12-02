@@ -353,7 +353,7 @@ export default function ConfirmacaoPage() {
               <button
                 type="button"
                 className="btn-primary confirmation-button"
-                onClick={() => router.push("/")}
+                onClick={voltarAoInicio}
               >
                 Voltar ao início →
               </button>
