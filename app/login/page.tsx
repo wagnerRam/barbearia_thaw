@@ -1,7 +1,8 @@
 
 "use client";
 
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "../../utils/supabase/client";
 
@@ -14,6 +15,36 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const [registrationAvailable, setRegistrationAvailable] = useState(false);
+  const [checkingRegistration, setCheckingRegistration] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkRegistration() {
+      const { data, error } = await supabase.rpc(
+        "is_second_admin_registration_available"
+      );
+
+      if (!active) return;
+
+      if (error) {
+        console.error("Erro ao verificar primeiro acesso:", error);
+        setRegistrationAvailable(false);
+      } else {
+        setRegistrationAvailable(data === true);
+      }
+
+      setCheckingRegistration(false);
+    }
+
+    checkRegistration();
+
+    return () => {
+      active = false;
+    };
+  }, [supabase]);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,7 +75,7 @@ function LoginForm() {
       if (!admin) {
         await supabase.auth.signOut();
         throw new Error(
-          "Consulta realizada, mas nenhum administrador foi encontrado."
+          "Você não possui permissão para acessar o painel administrativo."
         );
       }
 
@@ -97,6 +128,7 @@ function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              autoComplete="email"
               className="w-full rounded-lg border border-white/10 bg-[#101510] px-4 py-3 text-white outline-none focus:border-green-600"
               placeholder="seu@email.com"
             />
@@ -112,6 +144,7 @@ function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              autoComplete="current-password"
               className="w-full rounded-lg border border-white/10 bg-[#101510] px-4 py-3 text-white outline-none focus:border-green-600"
               placeholder="Sua senha"
             />
@@ -125,6 +158,21 @@ function LoginForm() {
             {loading ? "Entrando..." : "Entrar"}
           </button>
         </form>
+
+        {!checkingRegistration && registrationAvailable && (
+          <div className="mt-6 border-t border-white/10 pt-5 text-center">
+            <p className="mb-3 text-sm text-gray-400">
+              Ainda não possui acesso administrativo?
+            </p>
+
+            <Link
+              href="/primeiro-acesso"
+              className="block w-full rounded-lg border border-green-700 px-4 py-3 text-sm font-semibold text-green-400 transition hover:bg-green-700 hover:text-white"
+            >
+              Primeiro acesso
+            </Link>
+          </div>
+        )}
       </div>
     </main>
   );
