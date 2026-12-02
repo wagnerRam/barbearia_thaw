@@ -560,7 +560,6 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
-
       {/* CHAMADA FINAL */}
       <section className="px-5 py-20 text-center md:py-28">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--text-muted)]">

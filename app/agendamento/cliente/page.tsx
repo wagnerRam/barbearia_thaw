@@ -45,13 +45,23 @@ export default function ClientePage() {
     setDarkMode(isDark);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
 
-    // Não recupera dados do cliente anterior.
-    // Cada entrada nesta etapa começa com os campos vazios.
-    setNome("");
-    setTelefone("");
-    setEmail("");
-    setExistingClient(false);
-    setCheckedPhone("");
+    // Recupera os dados digitados anteriormente durante este agendamento.
+    const nomeSalvo = sessionStorage.getItem("thawblack-cliente-nome") ?? "";
+    const telefoneSalvo = sessionStorage.getItem("thawblack-cliente-telefone") ?? "";
+    const emailSalvo = sessionStorage.getItem("thawblack-cliente-email") ?? "";
+
+    setNome(nomeSalvo);
+    setTelefone(telefoneSalvo);
+    setEmail(emailSalvo);
+
+    // Revalida o telefone para restaurar o estado de cliente existente/novo.
+    const telefoneDigits = onlyDigits(telefoneSalvo);
+    if (telefoneDigits.length === 10 || telefoneDigits.length === 11) {
+      void identificarCliente(telefoneSalvo).catch(() => undefined);
+    } else {
+      setExistingClient(false);
+      setCheckedPhone("");
+    }
   }, []);
 
   function toggleTheme() {

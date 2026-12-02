@@ -148,23 +148,7 @@ export default function ConfirmacaoPage() {
   }
 
   function voltarAoInicio() {
-    const chavesDoAgendamento = [
-      "thawblack-selected-service",
-      "thawblack-selected-professional",
-      "thawblack-selected-date",
-      "thawblack-selected-time",
-      "thawblack-observacoes",
-      "thawblack-cliente-nome",
-      "thawblack-cliente-telefone",
-      "thawblack-cliente-email",
-      "thawblack-last-appointment-id",
-    ];
-
-    chavesDoAgendamento.forEach((chave) => {
-      sessionStorage.removeItem(chave);
-    });
-
-    router.push("/");
+    router.push("/agendamento/cliente");
   }
 
   const dataFormatada = data
