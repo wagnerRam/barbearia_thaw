@@ -147,8 +147,30 @@ export default function ConfirmacaoPage() {
     );
   }
 
-  function voltarAoInicio() {
+  function revisarMeusDados() {
+    // Retorna à etapa de identificação sem apagar os dados preenchidos.
     router.push("/agendamento/cliente");
+  }
+
+  function voltarAoInicio() {
+    // Limpa somente os dados temporários depois que o agendamento foi confirmado.
+    const chavesDoAgendamento = [
+      "thawblack-selected-service",
+      "thawblack-selected-professional",
+      "thawblack-selected-date",
+      "thawblack-selected-time",
+      "thawblack-observacoes",
+      "thawblack-cliente-nome",
+      "thawblack-cliente-telefone",
+      "thawblack-cliente-email",
+      "thawblack-last-appointment-id",
+    ];
+
+    chavesDoAgendamento.forEach((chave) => {
+      sessionStorage.removeItem(chave);
+    });
+
+    router.push("/");
   }
 
   const dataFormatada = data
@@ -472,7 +494,7 @@ export default function ConfirmacaoPage() {
                   <button
                     type="button"
                     className="confirmation-back"
-                    onClick={voltarAoInicio}
+                    onClick={revisarMeusDados}
                     disabled={submitting}
                   >
                     ← Revisar meus dados

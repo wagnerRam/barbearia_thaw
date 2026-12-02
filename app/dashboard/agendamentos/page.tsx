@@ -447,15 +447,28 @@ export default function AgendamentosPage() {
           display: flex;
           flex-wrap: wrap;
           align-content: flex-start;
-          align-items: flex-start;
-          gap: 6px;
-          height: 80px;
-          min-height: 80px;
-          overflow: hidden;
+          align-items: center;
+          gap: 8px;
+          min-height: 40px;
+          height: auto;
+          overflow: visible;
         }
         .appointments-page .actions button {
           white-space: nowrap;
           flex: 0 0 auto;
+        }
+        .appointments-page .secondary {
+          transition:
+            background .18s ease,
+            border-color .18s ease,
+            color .18s ease,
+            transform .18s ease;
+        }
+        .appointments-page .secondary:hover:not(:disabled) {
+          background: var(--surface-hover);
+          border-color: var(--text);
+          color: var(--text);
+          transform: translateY(-1px);
         }
         .appointments-page .empty {
           text-align: center; padding: 48px 20px; color: var(--muted);
@@ -605,7 +618,7 @@ export default function AgendamentosPage() {
               <col style={{ width: "150px" }} />
               <col style={{ width: "100px" }} />
               <col style={{ width: "140px" }} />
-              <col style={{ width: "220px" }} />
+              <col style={{ width: "260px" }} />
             </colgroup>
             <thead>
               <tr>
