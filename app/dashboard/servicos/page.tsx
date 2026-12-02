@@ -375,7 +375,7 @@ export default function ServicosPage() {
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div
-              className="text-sm text-[var(--dashboard-text)] opacity-60"
+              className="text-sm text-(--dashboard-text)] opacity-60"
             >
               <span>Gerenciamento</span>
             </div>

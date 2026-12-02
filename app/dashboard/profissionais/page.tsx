@@ -1,100 +1,70 @@
+
 "use client";
 
+import { createClient } from "@/utils/supabase/client";
+import { useEffect, useMemo, useState, type FormEvent, type CSSProperties, type ReactNode } from "react";
 import {
-    useEffect,
-    useMemo,
-    useState,
-    type FormEvent,
-    type CSSProperties,
-    type ReactNode,
-} from "react";
-import {
-    Users,
-    Plus,
-    Search,
-    Pencil,
-    Power,
-    Clock3,
-    CalendarDays,
-    CheckCircle2,
-    X,
-    UserRound,
-    Phone,
-    Scissors,
+    Users, Plus, Search, Pencil, Power, Clock3, CalendarDays,
+    CheckCircle2, X, UserRound,
 } from "lucide-react";
 
-const STORAGE_KEY = "thawblack_professionals_v1";
-
 const DAYS = [
-    "Segunda",
-    "Terça",
-    "Quarta",
-    "Quinta",
-    "Sexta",
-    "Sábado",
-    "Domingo",
+    { index: 1, label: "Segunda" },
+    { index: 2, label: "Terça" },
+    { index: 3, label: "Quarta" },
+    { index: 4, label: "Quinta" },
+    { index: 5, label: "Sexta" },
+    { index: 6, label: "Sábado" },
+    { index: 0, label: "Domingo" },
 ];
 
-const AVAILABLE_SERVICES = [
-    "Corte Simples",
-    "Corte e Barba",
-    "Corte e Sobrancelha",
-    "Corte e Hidratação",
-    "Corte Progressiva",
-    "Corte e Penteado",
-];
+type Schedule = {
+    isOpen: boolean;
+    startTime: string;
+    endTime: string;
+};
 
 type Professional = {
     id: string;
     name: string;
-    phone: string;
-    services: string[];
-    workingDays: string[];
-    startTime: string;
-    endTime: string;
     active: boolean;
+    schedules: Record<number, Schedule>;
 };
 
-const INITIAL_PROFESSIONALS: Professional[] = [
-    {
-        id: "thaw",
-        name: "Thaw",
-        phone: "",
-        services: [...AVAILABLE_SERVICES],
-        workingDays: [
-            "Segunda",
-            "Terça",
-            "Quarta",
-            "Quinta",
-            "Sexta",
-            "Sábado",
-        ],
-        startTime: "09:00",
-        endTime: "19:00",
-        active: true,
-    },
-    {
-        id: "otavio",
-        name: "Otávio",
-        phone: "",
-        services: [...AVAILABLE_SERVICES],
-        workingDays: [
-            "Segunda",
-            "Terça",
-            "Quarta",
-            "Quinta",
-            "Sexta",
-            "Sábado",
-        ],
-        startTime: "09:00",
-        endTime: "19:00",
-        active: true,
-    },
-];
+
+type ProfessionalSchedule = {
+    id: string;
+    professional_id: string;
+    day_of_week: number;
+    is_open: boolean;
+    opening_time: string | null;
+    closing_time: string | null;
+};
+
+function emptySchedules(): Record<number, Schedule> {
+    return {
+        0: { isOpen: false, startTime: "08:00", endTime: "20:00" },
+        1: { isOpen: false, startTime: "08:00", endTime: "20:00" },
+        2: { isOpen: false, startTime: "08:00", endTime: "20:00" },
+        3: { isOpen: false, startTime: "08:00", endTime: "20:00" },
+        4: { isOpen: false, startTime: "08:00", endTime: "20:00" },
+        5: { isOpen: false, startTime: "08:00", endTime: "20:00" },
+        6: { isOpen: false, startTime: "08:00", endTime: "20:00" },
+    };
+}
+
+function formatTime(value: string | null) {
+    return value ? value.slice(0, 5) : "";
+}
 
 export default function ProfissionaisPage() {
+    const supabase = useMemo(() => createClient(), []);
+
     const [professionals, setProfessionals] = useState<Professional[]>([]);
+
     const [loaded, setLoaded] = useState(false);
+    const [loadingError, setLoadingError] = useState("");
+    const [saving, setSaving] = useState(false);
 
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<"todos" | "ativos" | "inativos">("todos");
@@ -103,58 +73,69 @@ export default function ProfissionaisPage() {
     const [editingId, setEditingId] = useState<string | null>(null);
 
     const [name, setName] = useState("");
-    const [phone, setPhone] = useState("");
-    const [services, setServices] = useState<string[]>([...AVAILABLE_SERVICES]);
-    const [workingDays, setWorkingDays] = useState<string[]>([
-        "Segunda",
-        "Terça",
-        "Quarta",
-        "Quinta",
-        "Sexta",
-        "Sábado",
-    ]);
-    const [startTime, setStartTime] = useState("09:00");
-    const [endTime, setEndTime] = useState("19:00");
+    const [schedules, setSchedules] = useState<Record<number, Schedule>>(emptySchedules());
     const [active, setActive] = useState(true);
     const [error, setError] = useState("");
 
-    useEffect(() => {
+    async function loadData() {
+        setLoadingError("");
+
         try {
-            const stored = localStorage.getItem(STORAGE_KEY);
+            const [professionalsResult, schedulesResult] = await Promise.all([
+                supabase
+                    .from("professionals")
+                    .select("id,name,active")
+                    .order("name"),
+                supabase
+                    .from("professional_schedules")
+                    .select("id,professional_id,day_of_week,is_open,opening_time,closing_time"),
+            ]);
 
-            if (stored) {
-                const parsed = JSON.parse(stored);
+            if (professionalsResult.error) throw professionalsResult.error;
+            if (schedulesResult.error) throw schedulesResult.error;
 
-                if (Array.isArray(parsed)) {
-                    setProfessionals(
-                        parsed.map((item: Professional) => ({
-                            ...item,
-                            services: Array.isArray(item.services)
-                                ? item.services
-                                : [...AVAILABLE_SERVICES],
-                            workingDays: Array.isArray(item.workingDays)
-                                ? item.workingDays
-                                : [],
-                        }))
-                    );
-                } else {
-                    setProfessionals(INITIAL_PROFESSIONALS);
-                }
-            } else {
-                setProfessionals(INITIAL_PROFESSIONALS);
-            }
-        } catch {
-            setProfessionals(INITIAL_PROFESSIONALS);
+            const professionalsData = professionalsResult.data ?? [];
+            const schedulesData = (schedulesResult.data ?? []) as ProfessionalSchedule[];
+
+            const mappedProfessionals: Professional[] = professionalsData.map((professional) => {
+                const professionalSchedules = emptySchedules();
+
+                schedulesData
+                    .filter((schedule) => schedule.professional_id === professional.id)
+                    .forEach((schedule) => {
+                        professionalSchedules[schedule.day_of_week] = {
+                            isOpen: schedule.is_open,
+                            startTime: formatTime(schedule.opening_time),
+                            endTime: formatTime(schedule.closing_time),
+                        };
+                    });
+
+                return {
+                    id: professional.id,
+                    name: professional.name,
+                    active: professional.active,
+                    schedules: professionalSchedules,
+                };
+            });
+
+            setProfessionals(mappedProfessionals);
+        } catch (err) {
+            console.error("Erro ao carregar profissionais:", err);
+            setLoadingError(
+                err instanceof Error
+                    ? err.message
+                    : "Não foi possível carregar os profissionais."
+            );
         } finally {
             setLoaded(true);
         }
-    }, []);
+    }
 
     useEffect(() => {
-        if (!loaded) return;
-
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(professionals));
-    }, [professionals, loaded]);
+        loadData();
+        // A instância do Supabase é estável durante a vida deste componente.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const filteredProfessionals = useMemo(() => {
         return professionals.filter((professional) => {
@@ -171,24 +152,13 @@ export default function ProfissionaisPage() {
         });
     }, [professionals, search, filter]);
 
-    const activeCount = professionals.filter((p) => p.active).length;
+    const activeCount = professionals.filter((professional) => professional.active).length;
     const inactiveCount = professionals.length - activeCount;
 
     function resetForm() {
         setEditingId(null);
         setName("");
-        setPhone("");
-        setServices([...AVAILABLE_SERVICES]);
-        setWorkingDays([
-            "Segunda",
-            "Terça",
-            "Quarta",
-            "Quinta",
-            "Sexta",
-            "Sábado",
-        ]);
-        setStartTime("09:00");
-        setEndTime("19:00");
+        setSchedules(emptySchedules());
         setActive(true);
         setError("");
     }
@@ -201,53 +171,59 @@ export default function ProfissionaisPage() {
     function openEditProfessional(professional: Professional) {
         setEditingId(professional.id);
         setName(professional.name);
-        setPhone(professional.phone);
-        setServices([...professional.services]);
-        setWorkingDays([...professional.workingDays]);
-        setStartTime(professional.startTime);
-        setEndTime(professional.endTime);
+        setSchedules({
+            ...emptySchedules(),
+            ...Object.fromEntries(
+                Object.entries(professional.schedules).map(([day, schedule]) => [
+                    day,
+                    { ...schedule },
+                ])
+            ),
+        });
         setActive(professional.active);
         setError("");
         setModalOpen(true);
     }
 
-    function toggleService(service: string) {
-        setServices((current) =>
-            current.includes(service)
-                ? current.filter((item) => item !== service)
-                : [...current, service]
-        );
+
+    function updateSchedule(day: number, changes: Partial<Schedule>) {
+        setSchedules((current) => ({
+            ...current,
+            [day]: {
+                ...current[day],
+                ...changes,
+            },
+        }));
     }
 
-    function toggleDay(day: string) {
-        setWorkingDays((current) =>
-            current.includes(day)
-                ? current.filter((item) => item !== day)
-                : [...current, day]
-        );
-    }
-
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        setError("");
 
         if (!name.trim()) {
             setError("Informe o nome do profissional.");
             return;
         }
 
-        if (workingDays.length === 0) {
-            setError("Selecione pelo menos um dia de trabalho.");
+        const openDays = DAYS.filter((day) => schedules[day.index].isOpen);
+
+        if (openDays.length === 0) {
+            setError("Selecione pelo menos um dia de funcionamento.");
             return;
         }
 
-        if (services.length === 0) {
-            setError("Selecione pelo menos um serviço.");
-            return;
-        }
+        for (const day of openDays) {
+            const schedule = schedules[day.index];
 
-        if (startTime >= endTime) {
-            setError("O horário final precisa ser posterior ao horário inicial.");
-            return;
+            if (!schedule.startTime || !schedule.endTime) {
+                setError(`Informe os horários de ${day.label}.`);
+                return;
+            }
+
+            if (schedule.startTime >= schedule.endTime) {
+                setError(`O fechamento de ${day.label} precisa ser posterior à abertura.`);
+                return;
+            }
         }
 
         const duplicate = professionals.some(
@@ -261,38 +237,120 @@ export default function ProfissionaisPage() {
             return;
         }
 
-        const professional: Professional = {
-            id: editingId ?? crypto.randomUUID(),
-            name: name.trim(),
-            phone: phone.trim(),
-            services,
-            workingDays,
-            startTime,
-            endTime,
-            active,
-        };
+        setSaving(true);
+        
+        let etapa = "Inicialização do salvamento";
+        
+        try {
+            let professionalId = editingId;
 
-        if (editingId) {
-            setProfessionals((current) =>
-                current.map((item) =>
-                    item.id === editingId ? professional : item
-                )
+            if (editingId) {
+                const { error: updateError } = await supabase
+                    .from("professionals")
+                    .update({
+                        name: name.trim(),
+                        active,
+                    })
+                    .eq("id", editingId);
+
+                if (updateError) throw updateError;
+            } else {
+                const { data, error: insertError } = await supabase
+                    .from("professionals")
+                    .insert({
+                        name: name.trim(),
+                        active,
+                    })
+                    .select("id")
+                    .single();
+
+                if (insertError) throw insertError;
+                professionalId = data.id;
+            }
+
+            if (!professionalId) {
+                throw new Error("Não foi possível identificar o profissional.");
+            }
+
+            const scheduleRows = DAYS.map((day) => {
+                const schedule = schedules[day.index];
+
+                return {
+                    professional_id: professionalId,
+                    day_of_week: day.index,
+                    is_open: schedule.isOpen,
+                    opening_time: schedule.isOpen ? schedule.startTime : null,
+                    closing_time: schedule.isOpen ? schedule.endTime : null,
+                };
+            });
+
+            const { error: scheduleError } = await supabase
+                .from("professional_schedules")
+                .upsert(scheduleRows, {
+                    onConflict: "professional_id,day_of_week",
+                });
+
+            if (scheduleError) throw scheduleError;
+
+            await loadData();
+            setModalOpen(false);
+            resetForm();
+        } catch (err) {
+            console.error("Erro ao salvar profissional:", err);
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Não foi possível salvar as alterações."
             );
-        } else {
-            setProfessionals((current) => [...current, professional]);
+        } finally {
+            setSaving(false);
         }
-
-        setModalOpen(false);
     }
 
-    function toggleProfessional(id: string) {
-        setProfessionals((current) =>
-            current.map((professional) =>
-                professional.id === id
-                    ? { ...professional, active: !professional.active }
-                    : professional
-            )
-        );
+    async function toggleProfessional(id: string) {
+        const professional = professionals.find((item) => item.id === id);
+        if (!professional) return;
+
+        const nextActive = !professional.active;
+
+        try {
+            const { error: updateError } = await supabase
+                .from("professionals")
+                .update({ active: nextActive })
+                .eq("id", id);
+
+            if (updateError) throw updateError;
+
+            setProfessionals((current) =>
+                current.map((item) =>
+                    item.id === id ? { ...item, active: nextActive } : item
+                )
+            );
+        } catch (err) {
+            console.error("Erro ao alterar status:", err);
+            setLoadingError(
+                err instanceof Error
+                    ? err.message
+                    : "Não foi possível alterar o status do profissional."
+            );
+        }
+    }
+
+    function getWorkingDays(professional: Professional) {
+        return DAYS
+            .filter((day) => professional.schedules[day.index]?.isOpen)
+            .map((day) => day.label)
+            .join(", ");
+    }
+
+    function getScheduleSummary(professional: Professional) {
+        return DAYS
+            .filter((day) => professional.schedules[day.index]?.isOpen)
+            .map((day) => {
+                const schedule = professional.schedules[day.index];
+                return `${day.label}: ${schedule.startTime}–${schedule.endTime}`;
+            })
+            .join(" · ");
     }
 
     if (!loaded) {
@@ -316,22 +374,10 @@ export default function ProfissionaisPage() {
             <div className="mx-auto max-w-7xl space-y-7">
                 <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <div
-                            className="text-sm text-[var(--dashboard-text)] opacity-60"
-                            
-                        >
-                            <span>Equipe ThawBlack</span>
-                        </div>
-
-                        <h1 className="text-2xl font-bold sm:text-3xl">
-                            Profissionais
-                        </h1>
-
-                        <p
-                            className="mt-2 text-sm"
-                            style={{ color: "var(--dashboard-muted)" }}
-                        >
-                            Gerencie a equipe, os serviços atendidos e os horários de trabalho.
+                        <div className="text-sm opacity-60">Equipe ThawBlack</div>
+                        <h1 className="text-2xl font-bold sm:text-3xl">Profissionais</h1>
+                        <p className="mt-2 text-sm" style={{ color: "var(--dashboard-muted)" }}>
+                            Gerencie os profissionais e seus horários de funcionamento.
                         </p>
                     </div>
 
@@ -345,6 +391,25 @@ export default function ProfissionaisPage() {
                     </button>
                 </header>
 
+                {loadingError && (
+                    <div
+                        className="rounded-xl border p-4 text-sm"
+                        style={{
+                            borderColor: "rgba(239,68,68,0.3)",
+                            color: "#EF4444",
+                            background: "rgba(239,68,68,0.08)",
+                        }}
+                    >
+                        {loadingError}
+                        <button
+                            onClick={loadData}
+                            className="ml-3 underline"
+                        >
+                            Tentar novamente
+                        </button>
+                    </div>
+                )}
+
                 <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     <StatCard
                         icon={<Users size={21} />}
@@ -352,14 +417,12 @@ export default function ProfissionaisPage() {
                         value={professionals.length}
                         description="Profissionais cadastrados"
                     />
-
                     <StatCard
                         icon={<CheckCircle2 size={21} />}
                         label="Profissionais ativos"
                         value={activeCount}
                         description="Disponíveis no cadastro"
                     />
-
                     <StatCard
                         icon={<UserRound size={21} />}
                         label="Profissionais inativos"
@@ -381,10 +444,7 @@ export default function ProfissionaisPage() {
                     >
                         <div>
                             <h2 className="font-semibold">Equipe cadastrada</h2>
-                            <p
-                                className="mt-1 text-sm"
-                                style={{ color: "var(--dashboard-muted)" }}
-                            >
+                            <p className="mt-1 text-sm" style={{ color: "var(--dashboard-muted)" }}>
                                 Consulte e gerencie os profissionais.
                             </p>
                         </div>
@@ -396,7 +456,6 @@ export default function ProfissionaisPage() {
                                     className="absolute left-3 top-1/2 -translate-y-1/2"
                                     style={{ color: "var(--dashboard-muted)" }}
                                 />
-
                                 <input
                                     value={search}
                                     onChange={(event) => setSearch(event.target.value)}
@@ -436,15 +495,8 @@ export default function ProfissionaisPage() {
                                 className="mx-auto mb-3"
                                 style={{ color: "var(--dashboard-muted)" }}
                             />
-
-                            <p className="font-medium">
-                                Nenhum profissional encontrado
-                            </p>
-
-                            <p
-                                className="mt-1 text-sm"
-                                style={{ color: "var(--dashboard-muted)" }}
-                            >
+                            <p className="font-medium">Nenhum profissional encontrado</p>
+                            <p className="mt-1 text-sm" style={{ color: "var(--dashboard-muted)" }}>
                                 Tente outra busca ou cadastre um profissional.
                             </p>
                         </div>
@@ -476,9 +528,7 @@ export default function ProfissionaisPage() {
                                                 background: professional.active
                                                     ? "rgba(34,197,94,0.12)"
                                                     : "rgba(148,163,184,0.15)",
-                                                color: professional.active
-                                                    ? "#22C55E"
-                                                    : "#94A3B8",
+                                                color: professional.active ? "#22C55E" : "#94A3B8",
                                             }}
                                         >
                                             {professional.active ? "Ativo" : "Inativo"}
@@ -488,16 +538,6 @@ export default function ProfissionaisPage() {
                                     <h3 className="mt-4 text-lg font-semibold">
                                         {professional.name}
                                     </h3>
-
-                                    {professional.phone && (
-                                        <p
-                                            className="mt-3 flex items-center gap-2 text-sm"
-                                            style={{ color: "var(--dashboard-muted)" }}
-                                        >
-                                            <Phone size={15} />
-                                            {professional.phone}
-                                        </p>
-                                    )}
 
                                     <div
                                         className="mt-4 space-y-3 border-t pt-4"
@@ -509,31 +549,18 @@ export default function ProfissionaisPage() {
                                                 className="mt-0.5 shrink-0"
                                                 style={{ color: "#737373" }}
                                             />
-
-                                            <span>
-                                                {professional.workingDays.join(", ")}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex items-center gap-2 text-sm">
-                                            <Clock3
-                                                size={16}
-                                                style={{ color: "#737373" }}
-                                            />
-                                            {professional.startTime} – {professional.endTime}
+                                            <span>{getWorkingDays(professional) || "Sem dias configurados"}</span>
                                         </div>
 
                                         <div className="flex items-start gap-2 text-sm">
-                                            <Scissors
+                                            <Clock3
                                                 size={16}
                                                 className="mt-0.5 shrink-0"
                                                 style={{ color: "#737373" }}
                                             />
-
-                                            <span>
-                                                {professional.services.length} serviço(s) habilitado(s)
-                                            </span>
+                                            <span>{getScheduleSummary(professional) || "Sem horários configurados"}</span>
                                         </div>
+
                                     </div>
 
                                     <div
@@ -559,9 +586,7 @@ export default function ProfissionaisPage() {
                                                 background: professional.active
                                                     ? "rgba(239,68,68,0.10)"
                                                     : "rgba(34,197,94,0.10)",
-                                                color: professional.active
-                                                    ? "#EF4444"
-                                                    : "#22C55E",
+                                                color: professional.active ? "#EF4444" : "#22C55E",
                                             }}
                                         >
                                             <Power size={15} />
@@ -574,12 +599,8 @@ export default function ProfissionaisPage() {
                     )}
                 </section>
 
-                <p
-                    className="text-xs"
-                    style={{ color: "var(--dashboard-muted)" }}
-                >
-                    Os dados ficam salvos neste navegador. Os horários e dias iniciais
-                    são exemplos editáveis, não uma confirmação do horário real da barbearia.
+                <p className="text-xs" style={{ color: "var(--dashboard-muted)" }}>
+                    Os profissionais, serviços e horários são carregados e salvos no Supabase.
                 </p>
             </div>
 
@@ -588,7 +609,9 @@ export default function ProfissionaisPage() {
                     className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
                     style={{ background: "rgba(0,0,0,0.65)" }}
                     onMouseDown={(event) => {
-                        if (event.target === event.currentTarget) setModalOpen(false);
+                        if (event.target === event.currentTarget && !saving) {
+                            setModalOpen(false);
+                        }
                     }}
                 >
                     <section
@@ -604,17 +627,10 @@ export default function ProfissionaisPage() {
                     >
                         <div className="mb-6 flex items-start justify-between gap-4">
                             <div>
-                                <p
-                                    className="mb-2 text-sm"
-                                    style={{ color: "#737373" }}
-                                >
+                                <p className="mb-2 text-sm" style={{ color: "#737373" }}>
                                     Equipe ThawBlack
                                 </p>
-
-                                <h2
-                                    id="professional-modal-title"
-                                    className="text-xl font-bold"
-                                >
+                                <h2 id="professional-modal-title" className="text-xl font-bold">
                                     {editingId ? "Editar profissional" : "Novo profissional"}
                                 </h2>
                             </div>
@@ -622,6 +638,7 @@ export default function ProfissionaisPage() {
                             <button
                                 type="button"
                                 onClick={() => setModalOpen(false)}
+                                disabled={saving}
                                 aria-label="Fechar"
                                 className="rounded-lg p-2 hover:opacity-70"
                             >
@@ -642,22 +659,10 @@ export default function ProfissionaisPage() {
                                     />
                                 </Field>
 
-                                <Field label="Telefone (opcional)">
-                                    <input
-                                        value={phone}
-                                        onChange={(event) => setPhone(event.target.value)}
-                                        placeholder="(11) 99999-9999"
-                                        className={inputClass}
-                                        style={inputStyle}
-                                    />
-                                </Field>
-
                                 <Field label="Status">
                                     <select
                                         value={active ? "ativo" : "inativo"}
-                                        onChange={(event) =>
-                                            setActive(event.target.value === "ativo")
-                                        }
+                                        onChange={(event) => setActive(event.target.value === "ativo")}
                                         className={inputClass}
                                         style={inputStyle}
                                     >
@@ -668,87 +673,80 @@ export default function ProfissionaisPage() {
                             </div>
 
                             <div>
-                                <p className="mb-3 text-sm font-medium">
-                                    Serviços atendidos
-                                </p>
+                                <p className="mb-3 text-sm font-medium">Horários por dia da semana</p>
 
-                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                    {AVAILABLE_SERVICES.map((service) => (
-                                        <label
-                                            key={service}
-                                            className="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm"
-                                            style={{
-                                                borderColor: "var(--dashboard-border)",
-                                            }}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={services.includes(service)}
-                                                onChange={() => toggleService(service)}
-                                                className="accent-neutral-500"
-                                            />
-                                            {service}
-                                        </label>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div>
-                                <p className="mb-3 text-sm font-medium">
-                                    Dias de trabalho
-                                </p>
-
-                                <div className="flex flex-wrap gap-2">
+                                <div className="space-y-3">
                                     {DAYS.map((day) => {
-                                        const selected = workingDays.includes(day);
+                                        const schedule = schedules[day.index];
 
                                         return (
-                                            <button
-                                                key={day}
-                                                type="button"
-                                                onClick={() => toggleDay(day)}
-                                                className="rounded-lg border px-3 py-2 text-sm"
-                                                style={{
-                                                    background: selected
-                                                        ? "rgba(115,115,115,0.16)"
-                                                        : "var(--dashboard-bg)",
-                                                    color: selected
-                                                        ? "#737373"
-                                                        : "var(--dashboard-text)",
-                                                    borderColor: selected
-                                                        ? "#737373"
-                                                        : "var(--dashboard-border)",
-                                                }}
+                                            <div
+                                                key={day.index}
+                                                className="rounded-xl border p-3"
+                                                style={{ borderColor: "var(--dashboard-border)" }}
                                             >
-                                                {day}
-                                            </button>
+                                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                                    <label className="flex items-center gap-2 text-sm font-medium">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={schedule.isOpen}
+                                                            onChange={(event) =>
+                                                                updateSchedule(day.index, {
+                                                                    isOpen: event.target.checked,
+                                                                })
+                                                            }
+                                                            className="accent-neutral-500"
+                                                        />
+                                                        {day.label}
+                                                    </label>
+
+                                                    {!schedule.isOpen && (
+                                                        <span
+                                                            className="text-xs"
+                                                            style={{ color: "var(--dashboard-muted)" }}
+                                                        >
+                                                            Folga
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {schedule.isOpen && (
+                                                    <div className="mt-3 grid grid-cols-2 gap-3">
+                                                        <Field label="Abertura">
+                                                            <input
+                                                                type="time"
+                                                                value={schedule.startTime}
+                                                                onChange={(event) =>
+                                                                    updateSchedule(day.index, {
+                                                                        startTime: event.target.value,
+                                                                    })
+                                                                }
+                                                                className={inputClass}
+                                                                style={inputStyle}
+                                                                required
+                                                            />
+                                                        </Field>
+
+                                                        <Field label="Fechamento">
+                                                            <input
+                                                                type="time"
+                                                                value={schedule.endTime}
+                                                                onChange={(event) =>
+                                                                    updateSchedule(day.index, {
+                                                                        endTime: event.target.value,
+                                                                    })
+                                                                }
+                                                                className={inputClass}
+                                                                style={inputStyle}
+                                                                required
+                                                            />
+                                                        </Field>
+                                                    </div>
+                                                )}
+                                            </div>
                                         );
                                     })}
                                 </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Field label="Horário de entrada">
-                                    <input
-                                        type="time"
-                                        value={startTime}
-                                        onChange={(event) => setStartTime(event.target.value)}
-                                        className={inputClass}
-                                        style={inputStyle}
-                                        required
-                                    />
-                                </Field>
-
-                                <Field label="Horário de saída">
-                                    <input
-                                        type="time"
-                                        value={endTime}
-                                        onChange={(event) => setEndTime(event.target.value)}
-                                        className={inputClass}
-                                        style={inputStyle}
-                                        required
-                                    />
-                                </Field>
                             </div>
 
                             {error && (
@@ -770,25 +768,24 @@ export default function ProfissionaisPage() {
                                 <button
                                     type="button"
                                     onClick={() => setModalOpen(false)}
+                                    disabled={saving}
                                     className="rounded-xl border px-5 py-3 text-sm"
-                                    style={{
-                                        borderColor: "var(--dashboard-border)",
-                                    }}
+                                    style={{ borderColor: "var(--dashboard-border)" }}
                                 >
                                     Cancelar
                                 </button>
 
                                 <button
                                     type="submit"
-                                    className="rounded-xl px-5 py-3 text-sm font-semibold"
-                                    style={{
-                                        background: "#3F3F46",
-                                        color: "#FFFFFF",
-                                    }}
+                                    disabled={saving}
+                                    className="rounded-xl px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                                    style={{ background: "#3F3F46", color: "#FFFFFF" }}
                                 >
-                                    {editingId
-                                        ? "Salvar alterações"
-                                        : "Cadastrar profissional"}
+                                    {saving
+                                        ? "Salvando..."
+                                        : editingId
+                                            ? "Salvar alterações"
+                                            : "Cadastrar profissional"}
                                 </button>
                             </div>
                         </form>
@@ -799,8 +796,7 @@ export default function ProfissionaisPage() {
     );
 }
 
-const inputClass =
-    "w-full rounded-xl border px-4 py-3 text-sm outline-none";
+const inputClass = "w-full rounded-xl border px-4 py-3 text-sm outline-none";
 
 const inputStyle: CSSProperties = {
     background: "var(--dashboard-bg)",
@@ -844,19 +840,11 @@ function StatCard({
         >
             <div className="flex items-start justify-between gap-3">
                 <div>
-                    <p
-                        className="text-sm"
-                        style={{ color: "var(--dashboard-muted)" }}
-                    >
+                    <p className="text-sm" style={{ color: "var(--dashboard-muted)" }}>
                         {label}
                     </p>
-
                     <p className="mt-2 text-2xl font-bold">{value}</p>
-
-                    <p
-                        className="mt-1 text-xs"
-                        style={{ color: "var(--dashboard-muted)" }}
-                    >
+                    <p className="mt-1 text-xs" style={{ color: "var(--dashboard-muted)" }}>
                         {description}
                     </p>
                 </div>
