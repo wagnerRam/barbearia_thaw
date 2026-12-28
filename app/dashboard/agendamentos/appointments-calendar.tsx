@@ -165,10 +165,17 @@ export default function AppointmentsCalendar({
           <strong className="calendar-heading">{heading}</strong>
         </div>
         <div className="calendar-toolbar-group">
-          <select className="calendar-control" value={professionalFilter} onChange={(event) => setProfessionalFilter(event.target.value)} aria-label="Filtrar profissional">
-            <option value="Todos">Todos os profissionais</option>
-            {professionals.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-          </select>
+          {professionals.map((person) => (
+            <button
+              type="button"
+              key={person.id}
+              className={`calendar-control ${professionalFilter === person.id ? "active" : ""}`}
+              onClick={() => setProfessionalFilter(person.id)}
+              aria-pressed={professionalFilter === person.id}
+            >
+              Calendário {person.name}
+            </button>
+          ))}
           <button type="button" className={`calendar-control ${view === "Dia" ? "active" : ""}`} onClick={() => setView("Dia")}>Dia</button>
           <button type="button" className={`calendar-control ${view === "Semana" ? "active" : ""}`} onClick={() => setView("Semana")}>Semana</button>
           <button type="button" className="calendar-control" onClick={onShowList}>Ver lista</button>
