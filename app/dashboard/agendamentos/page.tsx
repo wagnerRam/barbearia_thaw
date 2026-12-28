@@ -770,7 +770,40 @@ export default function AgendamentosPage() {
           )}
         </div>
 
-        <div className="table-wrap">
+        <div className="space-y-3 md:hidden">
+          {filtered.map((item) => (
+            <article key={item.id} className="rounded-xl border border-[var(--dashboard-border)] bg-[var(--dashboard-panel)] p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold">{item.customer}</p>
+                  {item.phone && <p className="mt-1 text-xs opacity-60">{item.phone}</p>}
+                </div>
+                <span className={`status shrink-0 ${statusClass[item.status]}`}>{item.status}</span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div><p className="text-xs opacity-50">Data e hora</p><p className="mt-1">{item.date.split("-").reverse().join("/")} • {item.time}</p></div>
+                <div><p className="text-xs opacity-50">Profissional</p><p className="mt-1">{item.professional}</p></div>
+                <div><p className="text-xs opacity-50">Serviço</p><p className="mt-1 break-words">{item.service}</p></div>
+                <div><p className="text-xs opacity-50">Valor</p><p className="mt-1 font-semibold">{money(item.price)}</p></div>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {item.status === "Agendado" && (
+                  <>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Em andamento")}>Iniciar</button>
+                  </>
+                )}
+                {item.status === "Em andamento" && (
+                  <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Concluído")}>Concluir</button>
+                )}
+                {(item.status === "Agendado" || item.status === "Em andamento") && (
+                  <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Cancelado")}>Cancelar</button>
+                )}
+              </div>
+            </article>
+          ))}
+          {filtered.length === 0 && <p className="rounded-xl border border-[var(--dashboard-border)] p-8 text-center text-sm opacity-60">Nenhum agendamento encontrado.</p>}
+        </div>
+        <div className="table-wrap hidden md:block">
           <table>
             <colgroup>
               <col style={{ width: "220px" }} />
