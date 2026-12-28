@@ -50,6 +50,7 @@ export default function AppointmentsCalendar({
   const [selectedDate, setSelectedDate] = useState(todayKey());
   const [view, setView] = useState<"Semana" | "Dia">("Semana");
   const [professionalFilter, setProfessionalFilter] = useState("Todos");
+  const [selectedAppointment, setSelectedAppointment] = useState<CalendarAppointment | null>(null);
 
   const days = useMemo(() => {
     const selected = new Date(`${selectedDate}T12:00:00`);
@@ -209,6 +210,7 @@ export default function AppointmentsCalendar({
                       className={`calendar-event ${personIndex % 2 === 0 ? "professional-a" : "professional-b"} ${statusClass}`}
                       style={{ top: `${top}px`, height: `${Math.max(26, Math.min(duration, 720 - top))}px`, left: `${left}%`, width }}
                       title={`${appointment.time} · ${appointment.customer} · ${appointment.professional} · ${appointment.service}`}
+                      onClick={() => setSelectedAppointment(appointment)}
                     >
                       <strong>{appointment.time} · {appointment.customer}</strong>
                       <span>{appointment.service}</span>
@@ -225,6 +227,27 @@ export default function AppointmentsCalendar({
         {professionals.map((person, index) => <span key={person.id}><i className="calendar-legend-dot" style={{ background: index % 2 === 0 ? "#3b82f6" : "#22c55e" }} />{person.name}</span>)}
         <span>Agenda conjunta · horários de funcionamento: terça a sábado, 08h às 20h.</span>
       </div>
+
+      {selectedAppointment && (
+        <div className="calendar-detail-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setSelectedAppointment(null);
+        }}>
+          <section className="calendar-detail-modal" role="dialog" aria-modal="true" aria-labelledby="calendar-appointment-title">
+            <h2 id="calendar-appointment-title">{selectedAppointment.customer}</h2>
+            <p><strong>Horário:</strong> {selectedAppointment.time}–{selectedAppointment.endTime}</p>
+            <p><strong>Profissional:</strong> {selectedAppointment.professional}</p>
+            <p><strong>Serviço:</strong> {selectedAppointment.service}</p>
+            <p><strong>Status:</strong> {selectedAppointment.status}</p>
+            <button type="button" className="calendar-control active" onClick={() => setSelectedAppointment(null)}>Fechar</button>
+          </section>
+        </div>
+      )}
+      <style jsx global>{`
+        .calendar-detail-backdrop { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 18px; background: rgba(0,0,0,.72); }
+        .calendar-detail-modal { width: min(100%, 420px); padding: 24px; border: 1px solid var(--dashboard-border, #3b3b3f); border-radius: 14px; background: var(--dashboard-panel, #171716); color: var(--dashboard-text, #f1eee3); }
+        .calendar-detail-modal h2 { margin: 0 0 16px; }
+        .calendar-detail-modal p { margin: 10px 0; font-size: 14px; }
+      `}</style>
     </section>
   );
 }
