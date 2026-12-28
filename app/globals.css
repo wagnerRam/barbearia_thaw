@@ -4422,7 +4422,7 @@ h3,
     width: 100%;
     overflow-x: clip;
   }
-  .dashboard-admin header {
+  .dashboard-admin > div > header {
     position: sticky;
     top: 0;
     z-index: 35;
@@ -4431,14 +4431,14 @@ h3,
     padding-bottom: 10px;
     gap: 8px;
   }
-  .dashboard-admin header > div:first-child {
+  .dashboard-admin > div > header > div:first-child {
     min-width: 0;
     gap: 9px;
   }
-  .dashboard-admin header > div:first-child > div {
+  .dashboard-admin > div > header > div:first-child > div {
     min-width: 0;
   }
-  .dashboard-admin header p {
+  .dashboard-admin > div > header p {
     line-height: 1.25;
   }
   .dashboard-admin main {
@@ -4491,7 +4491,7 @@ h3,
   }
 }
 @media (max-width: 380px) {
-  .dashboard-admin header {
+  .dashboard-admin > div > header {
     padding-left: 10px;
     padding-right: 10px;
   }
