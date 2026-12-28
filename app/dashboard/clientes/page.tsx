@@ -466,7 +466,28 @@ export default function ClientesPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="space-y-3 p-4 md:hidden">
+              {filteredClients.map((client) => (
+                <article key={client.id} className="rounded-xl border border-[var(--dashboard-border)] p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--dashboard-muted)] text-lg">♙</div>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{client.name}</p>
+                        <p className="mt-1 text-xs opacity-60">{formatPhone(client.phone)}</p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-lg bg-[var(--dashboard-muted)] px-2 py-1 text-xs">{client.completedCount} cortes</span>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                    <div><p className="text-xs opacity-50">Total gasto</p><p className="mt-1 font-semibold">{formatCurrency(client.totalSpent)}</p></div>
+                    <div><p className="text-xs opacity-50">Último agendamento</p><p className="mt-1">{client.lastAppointment ? formatDate(client.lastAppointment.start_at) : "—"}</p></div>
+                  </div>
+                  <button onClick={() => setSelectedClientId(client.id)} className="mt-4 w-full rounded-lg border border-[var(--dashboard-border)] px-3 py-2.5 text-sm font-medium">Ver histórico</button>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="bg-[var(--dashboard-muted)] text-xs uppercase tracking-wide opacity-70">
                   <tr>
