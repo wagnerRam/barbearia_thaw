@@ -140,7 +140,6 @@ export default function AgendamentosPage() {
   const [filter, setFilter] = useState("Todos");
   const [selectedDate, setSelectedDate] = useState("");
   const [calendarMode, setCalendarMode] = useState<"Calendário" | "Lista">("Calendário");
-  const [calendarMode, setCalendarMode] = useState<"Calendário" | "Lista">("Calendário");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [revenueToday, setRevenueToday] = useState(0);
   const [paymentAppointment, setPaymentAppointment] = useState<Appointment | null>(null);
