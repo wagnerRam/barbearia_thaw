@@ -150,11 +150,47 @@ export default function AppointmentsCalendar({
           color: var(--dashboard-muted, #999); font-size: 12px;
         }
         .calendar-legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+        .calendar-mobile-only { display: none; }
         @media (max-width: 700px) {
-          .calendar-toolbar { align-items: stretch; }
-          .calendar-toolbar-group { width: 100%; }
-          .calendar-heading { min-width: 100%; }
+          .calendar-toolbar { padding: 12px; gap: 10px; }
+          .calendar-toolbar-group { width: 100%; gap: 6px; }
+          .calendar-toolbar-group:first-child { display: grid; grid-template-columns: auto auto auto 1fr; }
+          .calendar-toolbar-group:nth-child(2) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .calendar-heading { min-width: 0; font-size: 14px; text-align: right; }
+          .calendar-control { padding: 9px 8px; font-size: 12px; min-height: 38px; }
+          .calendar-scroll { display: none; }
+          .calendar-mobile-only { display: block; padding: 12px; }
+          .calendar-mobile-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 14px; }
+          .calendar-mobile-day {
+            min-width: 0; border: 1px solid var(--dashboard-border, #3b3b3f);
+            border-radius: 9px; padding: 7px 1px; background: transparent;
+            color: var(--dashboard-text, #f1eee3); display: flex;
+            flex-direction: column; align-items: center; gap: 5px;
+          }
+          .calendar-mobile-day span { font-size: 10px; color: var(--dashboard-muted, #999); text-transform: capitalize; }
+          .calendar-mobile-day strong { font-size: 14px; }
+          .calendar-mobile-day.selected { background: var(--dashboard-text, #f1eee3); color: var(--dashboard-bg, #0a0a0a); border-color: var(--dashboard-text, #f1eee3); }
+          .calendar-mobile-day.selected span { color: inherit; opacity: .7; }
+          .calendar-mobile-summary { font-size: 12px; color: var(--dashboard-muted, #999); margin: 0 0 10px; }
+          .calendar-mobile-list { display: grid; gap: 8px; }
+          .calendar-mobile-event {
+            width: 100%; min-width: 0; text-align: left; display: grid;
+            grid-template-columns: 52px minmax(0, 1fr); gap: 10px;
+            padding: 11px; border-radius: 10px;
+            border: 1px solid var(--dashboard-border, #3b3b3f);
+            background: var(--dashboard-panel, #171716); color: var(--dashboard-text, #f1eee3);
+          }
+          .calendar-mobile-event-time { font-size: 13px; font-weight: 700; padding-top: 2px; }
+          .calendar-mobile-event-content { min-width: 0; display: grid; gap: 3px; }
+          .calendar-mobile-event-content strong { overflow-wrap: anywhere; font-size: 13px; }
+          .calendar-mobile-event-content span { color: var(--dashboard-muted, #999); font-size: 11px; overflow-wrap: anywhere; }
+          .calendar-mobile-event.professional-a { border-left: 4px solid #3b82f6; }
+          .calendar-mobile-event.professional-b { border-left: 4px solid #22c55e; }
+          .calendar-mobile-event.completed { opacity: .62; }
+          .calendar-mobile-empty { text-align: center; padding: 24px 12px; color: var(--dashboard-muted, #999); font-size: 13px; border: 1px dashed var(--dashboard-border, #3b3b3f); border-radius: 10px; }
+          .calendar-legend { padding: 10px 12px; gap: 8px 12px; font-size: 11px; }
         }
+
       `}</style>
 
       <div className="calendar-toolbar">
@@ -230,6 +266,64 @@ export default function AppointmentsCalendar({
           })}
         </div>
       </div>
+      <div className="calendar-mobile-only">
+        <div className="calendar-mobile-days">
+          {days.map((day) => (
+            <button
+              type="button"
+              key={day.key}
+              className={`calendar-mobile-day ${selectedDate === day.key ? "selected" : ""}`}
+              onClick={() => setSelectedDate(day.key)}
+              aria-pressed={selectedDate === day.key}
+            >
+              <span>{day.weekday}</span>
+              <strong>{day.day}</strong>
+            </button>
+          ))}
+        </div>
+        {(() => {
+          const dayAppointments = appointments
+            .filter((appointment) =>
+              appointment.date === selectedDate &&
+              (professionalFilter === "Todos" || appointment.professionalId === professionalFilter)
+            )
+            .sort((a, b) => a.time.localeCompare(b.time));
+          return (
+            <>
+              <p className="calendar-mobile-summary">
+                {labelDate(selectedDate, { weekday: "long", day: "numeric", month: "long" })} · {dayAppointments.length} agendamento(s)
+              </p>
+              {dayAppointments.length ? (
+                <div className="calendar-mobile-list">
+                  {dayAppointments.map((appointment) => {
+                    const personIndex = Math.max(0, professionals.findIndex((person) => person.id === appointment.professionalId));
+                    const statusClass = appointment.status === "Concluído" ? "completed" : "";
+                    return (
+                      <button
+                        type="button"
+                        key={appointment.id}
+                        className={`calendar-mobile-event ${personIndex % 2 === 0 ? "professional-a" : "professional-b"} ${statusClass}`}
+                        onClick={() => setSelectedAppointment(appointment)}
+                      >
+                        <span className="calendar-mobile-event-time">{appointment.time}</span>
+                        <span className="calendar-mobile-event-content">
+                          <strong>{appointment.customer}</strong>
+                          <span>{appointment.service}</span>
+                          <span>{appointment.professional} · até {appointment.endTime}</span>
+                          <span>{appointment.status}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="calendar-mobile-empty">Nenhum agendamento para este dia.</div>
+              )}
+            </>
+          );
+        })()}
+      </div>
+
       <div className="calendar-legend">
         {professionals.map((person, index) => <span key={person.id}><i className="calendar-legend-dot" style={{ background: index % 2 === 0 ? "#3b82f6" : "#22c55e" }} />{person.name}</span>)}
         <span>Agenda conjunta · horários de funcionamento: terça a sábado, 08h às 20h.</span>
