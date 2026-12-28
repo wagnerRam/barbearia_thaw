@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import AppointmentsCalendar from "./appointments-calendar";
 
 type Status =
   | "Agendado"
@@ -139,6 +140,7 @@ export default function AgendamentosPage() {
   const [filter, setFilter] = useState("Todos");
   const [selectedDate, setSelectedDate] = useState("");
   const [calendarMode, setCalendarMode] = useState<"Calendário" | "Lista">("Calendário");
+  const [calendarMode, setCalendarMode] = useState<"Calendário" | "Lista">("Calendário");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [revenueToday, setRevenueToday] = useState(0);
   const [paymentAppointment, setPaymentAppointment] = useState<Appointment | null>(null);
@@ -250,6 +252,11 @@ export default function AgendamentosPage() {
   useEffect(() => {
     void loadAppointments();
   }, [loadAppointments]);
+
+  const professionals = useMemo(
+    () => Array.from(new Map(appointments.map((item) => [item.professionalId, { id: item.professionalId, name: item.professional }])).values()),
+    [appointments]
+  );
 
   useEffect(() => {
     const channel = supabase
@@ -691,6 +698,21 @@ export default function AgendamentosPage() {
         </article>
       </section>
 
+      {calendarMode === "Calendário" ? (
+        <AppointmentsCalendar
+          appointments={appointments}
+          professionals={professionals}
+          onShowList={() => setCalendarMode("Lista")}
+        />
+      ) : (
+        <div style={{ marginBottom: 14 }}>
+          <button type="button" className="secondary" onClick={() => setCalendarMode("Calendário")}>
+            Voltar ao calendário
+          </button>
+        </div>
+      )}
+
+      {calendarMode === "Lista" && (
       <section className="panel">
         <div className="filters">
           <div className="search">
@@ -863,6 +885,7 @@ export default function AgendamentosPage() {
           )}
         </div>
       </section>
+      )}
 
       {serviceAppointment && (
         <div
