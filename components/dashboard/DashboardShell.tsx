@@ -69,7 +69,7 @@ export default function DashboardShell({
 
   return (
     <div
-      className={`min-h-screen transition-colors duration-200 ${
+      className={`dashboard-admin min-h-screen min-w-0 transition-colors duration-200 ${
         lightMode
           ? "[--dashboard-bg:#F1EEE3] [--dashboard-panel:#FFFFFF] [--dashboard-text:#171716] [--dashboard-border:#D8D3C7] [--dashboard-muted:#E9E5DC] [--dashboard-hover:#E9E5DC]"
           : "[--dashboard-bg:#0A0A0A] [--dashboard-panel:#171716] [--dashboard-text:#F1EEE3] [--dashboard-border:#3B3B3F] [--dashboard-muted:#2B2B2E] [--dashboard-hover:#2B2B2E]"
