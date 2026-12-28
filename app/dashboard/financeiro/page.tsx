@@ -764,7 +764,28 @@ export default function FinanceiroPage() {
                             </select>
                         </div>
                     </div>
-                    <div className="overflow-x-auto">
+                    <div className="space-y-3 p-4 md:hidden">
+                        {filteredTransactions.map((item) => (
+                            <article key={item.id} className="rounded-xl border border-[var(--dashboard-border)] p-4">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="break-words text-sm font-semibold">{item.description}</p>
+                                        <p className="mt-1 text-xs opacity-60">{item.category} • {formatDate(item.date)}</p>
+                                    </div>
+                                    <span className={`shrink-0 text-sm font-semibold ${item.type === "receita" ? "text-emerald-500" : "text-red-400"}`}>
+                                        {item.type === "receita" ? "+" : "-"}{currency(item.amount)}
+                                    </span>
+                                </div>
+                                <div className="mt-3">
+                                    <span className={`rounded-full px-2.5 py-1 text-xs ${item.origin === "automático" ? "bg-blue-500/10 text-blue-400" : "bg-neutral-500/10 text-neutral-500"}`}>
+                                        {item.origin === "automático" ? "Automático" : "Manual"}
+                                    </span>
+                                </div>
+                            </article>
+                        ))}
+                        {filteredTransactions.length === 0 && <p className="py-8 text-center text-sm opacity-50">Nenhuma movimentação encontrada.</p>}
+                    </div>
+                    <div className="hidden overflow-x-auto md:block">
                         <table className="w-full min-w-[650px] text-left text-sm">
                             <thead className="bg-[var(--dashboard-muted)] text-xs uppercase opacity-70">
                                 <tr>

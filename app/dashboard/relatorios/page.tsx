@@ -883,7 +883,28 @@ export default function RelatoriosPage() {
             </p>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="space-y-3 p-4 md:hidden">
+            {monthlyReports.map((item) => (
+              <button
+                type="button"
+                key={item.key}
+                onClick={() => setSelectedMonth(item.key)}
+                className={`block w-full rounded-xl border p-4 text-left transition ${selectedMonth === item.key ? "border-current bg-[var(--dashboard-muted)]" : "border-[var(--dashboard-border)]"}`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-semibold capitalize">{item.label}</span>
+                  <span className={`text-sm font-semibold ${item.profit >= 0 ? "text-emerald-500" : "text-red-400"}`}>{currency(item.profit)}</span>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                  <div><p className="text-xs opacity-50">Receitas</p><p className="mt-1">{currency(item.revenue)}</p></div>
+                  <div><p className="text-xs opacity-50">Despesas</p><p className="mt-1">{currency(item.expenses)}</p></div>
+                  <div><p className="text-xs opacity-50">Ticket médio</p><p className="mt-1">{currency(item.averageTicket)}</p></div>
+                  <div><p className="text-xs opacity-50">Atendimentos</p><p className="mt-1">{item.appointments}</p></div>
+                </div>
+              </button>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[850px] text-left text-sm">
               <thead className="bg-[var(--dashboard-muted)] text-xs uppercase tracking-wide opacity-70">
                 <tr>

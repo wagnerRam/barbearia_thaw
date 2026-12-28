@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import AppointmentsCalendar from "./appointments-calendar";
 
 type Status =
   | "Agendado"
@@ -17,8 +18,11 @@ type Appointment = {
   phone: string;
   service: string;
   professional: string;
+  professionalId: string;
+  serviceIds: string[];
   date: string;
   time: string;
+  endTime: string;
   price: number;
   status: Status;
   notes: string;
@@ -29,18 +33,39 @@ type AppointmentRow = {
   status: string;
   start_at: string;
   end_at: string;
+  professional_id: string;
   notes: string | null;
   clients: { name: string; phone: string } | null;
   professionals: { name: string } | null;
   appointment_items: {
+    service_id: string | null;
     service_name: string;
     price_snapshot: number;
   }[];
 };
 
+type ProfessionalServiceRow = {
+  service_id: string;
+  price: number;
+  duration_minutes: number;
+  services: { id: string; name: string; active: boolean } | null;
+};
+
+type ServiceOption = {
+  id: string;
+  name: string;
+  price: number;
+  durationMinutes: number;
+};
+
 type PaymentRow = {
   amount: number;
   paid_at: string | null;
+};
+
+type ProfessionalOption = {
+  id: string;
+  name: string;
 };
 
 const money = (value: number) =>
@@ -114,18 +139,25 @@ export default function AgendamentosPage() {
   const supabase = useMemo(() => createClient(), []);
 
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [professionals, setProfessionals] = useState<ProfessionalOption[]>([]);
   const [ready, setReady] = useState(false);
   const [loadingError, setLoadingError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
   const [selectedDate, setSelectedDate] = useState("");
+  const [calendarMode, setCalendarMode] = useState<"Calendário" | "Lista">("Calendário");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [revenueToday, setRevenueToday] = useState(0);
   const [paymentAppointment, setPaymentAppointment] = useState<Appointment | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "pix" | "debit" | "credit">("pix");
+  const [serviceAppointment, setServiceAppointment] = useState<Appointment | null>(null);
+  const [serviceOptions, setServiceOptions] = useState<ServiceOption[]>([]);
+  const [selectedServiceId, setSelectedServiceId] = useState("");
+  const [loadingServiceOptions, setLoadingServiceOptions] = useState(false);
+  const [addingService, setAddingService] = useState(false);
 
-  const loadAppointments = useCallback(async () => {
-    setReady(false);
+  const loadAppointments = useCallback(async (showLoading = true) => {
+    if (showLoading) setReady(false);
     setLoadingError("");
 
     const { data, error } = await supabase
@@ -135,6 +167,7 @@ export default function AgendamentosPage() {
         status,
         start_at,
         end_at,
+        professional_id,
         notes,
         clients (
           name,
@@ -144,6 +177,7 @@ export default function AgendamentosPage() {
           name
         ),
         appointment_items (
+          service_id,
           service_name,
           price_snapshot
         )
@@ -173,8 +207,13 @@ export default function AgendamentosPage() {
             ?.map((item) => item.service_name)
             .join(" + ") || "Serviço não informado",
         professional: row.professionals?.name ?? "Não informado",
+        professionalId: row.professional_id,
+        serviceIds: row.appointment_items
+          ?.map((item) => item.service_id)
+          .filter((id): id is string => Boolean(id)) ?? [],
         date: dateTime.date,
         time: dateTime.time,
+        endTime: dateParts(row.end_at).time,
         price:
           row.appointment_items?.reduce(
             (total, item) => total + Number(item.price_snapshot || 0),
@@ -186,6 +225,18 @@ export default function AgendamentosPage() {
     });
 
     setAppointments(mapped);
+
+    const { data: professionalRows, error: professionalsError } = await supabase
+      .from("professionals")
+      .select("id, name")
+      .eq("active", true)
+      .order("name", { ascending: true });
+
+    if (professionalsError) {
+      console.error("Erro ao carregar profissionais:", professionalsError);
+    } else {
+      setProfessionals((professionalRows ?? []) as ProfessionalOption[]);
+    }
 
     // O faturamento considera somente pagamentos efetivamente recebidos.
     const { data: payments, error: paymentsError } = await supabase
@@ -218,6 +269,15 @@ export default function AgendamentosPage() {
   useEffect(() => {
     void loadAppointments();
   }, [loadAppointments]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel("thawblack-calendar-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, () => void loadAppointments(false))
+      .on("postgres_changes", { event: "*", schema: "public", table: "appointment_items" }, () => void loadAppointments(false))
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [supabase, loadAppointments]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -278,6 +338,92 @@ export default function AgendamentosPage() {
     );
 
     setUpdatingId(null);
+  }
+
+  async function openAddService(appointment: Appointment) {
+    setLoadingError("");
+    setServiceAppointment(appointment);
+    setServiceOptions([]);
+    setSelectedServiceId("");
+    setLoadingServiceOptions(true);
+
+    const { data, error } = await supabase
+      .from("professional_services")
+      .select("service_id, price, duration_minutes, services!inner(id, name, active)")
+      .eq("professional_id", appointment.professionalId)
+      .eq("active", true)
+      .eq("services.active", true);
+
+    if (error) {
+      console.error("Erro ao carregar serviços adicionais:", error);
+      setLoadingError("Não foi possível carregar os serviços deste profissional.");
+      setLoadingServiceOptions(false);
+      return;
+    }
+
+    const options = ((data ?? []) as unknown as ProfessionalServiceRow[])
+      .filter((item) => item.services && !appointment.serviceIds.includes(item.service_id))
+      .map((item) => ({
+        id: item.service_id,
+        name: item.services!.name,
+        price: Number(item.price),
+        durationMinutes: Number(item.duration_minutes),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+
+    setServiceOptions(options);
+    setLoadingServiceOptions(false);
+  }
+
+  async function addSelectedService() {
+    if (!serviceAppointment || !selectedServiceId) return;
+
+    const appointment = serviceAppointment;
+    setAddingService(true);
+    setLoadingError("");
+
+    const { data, error } = await supabase.rpc("add_appointment_service", {
+      p_appointment_id: appointment.id,
+      p_service_id: selectedServiceId,
+    });
+
+    if (error || !data?.success) {
+      console.error("Erro ao adicionar serviço:", error ?? data);
+      setLoadingError(
+        data?.message ||
+          error?.message ||
+          "Não foi possível adicionar o serviço ao atendimento."
+      );
+      setAddingService(false);
+      return;
+    }
+
+    const addedItem = data.item as {
+      service_id: string;
+      service_name: string;
+      price: number;
+    };
+
+    setAppointments((current) =>
+      current.map((item) =>
+        item.id === appointment.id
+          ? {
+              ...item,
+              service:
+                item.service === "Serviço não informado"
+                  ? addedItem.service_name
+                  : `${item.service} + ${addedItem.service_name}`,
+              price: Number(data.total),
+              serviceIds: [...item.serviceIds, addedItem.service_id],
+            }
+          : item
+      )
+    );
+
+    setServiceAppointment(null);
+    setServiceOptions([]);
+    setSelectedServiceId("");
+    setAddingService(false);
   }
 
   async function confirmPaymentAndComplete() {
@@ -564,6 +710,21 @@ export default function AgendamentosPage() {
         </article>
       </section>
 
+      {calendarMode === "Calendário" ? (
+        <AppointmentsCalendar
+          appointments={appointments}
+          professionals={professionals}
+          onShowList={() => setCalendarMode("Lista")}
+        />
+      ) : (
+        <div style={{ marginBottom: 14 }}>
+          <button type="button" className="secondary" onClick={() => setCalendarMode("Calendário")}>
+            Voltar ao calendário
+          </button>
+        </div>
+      )}
+
+      {calendarMode === "Lista" && (
       <section className="panel">
         <div className="filters">
           <div className="search">
@@ -609,7 +770,42 @@ export default function AgendamentosPage() {
           )}
         </div>
 
-        <div className="table-wrap">
+        <div className="space-y-3 md:hidden">
+          {filtered.map((item) => (
+            <article key={item.id} className="rounded-xl border border-[var(--dashboard-border)] bg-[var(--dashboard-panel)] p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold">{item.customer}</p>
+                  {item.phone && <p className="mt-1 text-xs opacity-60">{item.phone}</p>}
+                </div>
+                <span className={`status shrink-0 ${statusClass[item.status]}`}>{item.status}</span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div><p className="text-xs opacity-50">Data e hora</p><p className="mt-1">{item.date.split("-").reverse().join("/")} • {item.time}</p></div>
+                <div><p className="text-xs opacity-50">Profissional</p><p className="mt-1">{item.professional}</p></div>
+                <div><p className="text-xs opacity-50">Serviço</p><p className="mt-1 break-words">{item.service}</p></div>
+                <div><p className="text-xs opacity-50">Valor</p><p className="mt-1 font-semibold">{money(item.price)}</p></div>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {item.status === "Agendado" && (
+                  <>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Em andamento")}>Iniciar</button>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Cancelado")}>Cancelar</button>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Não compareceu")}>Não compareceu</button>
+                  </>
+                )}
+                {item.status === "Em andamento" && (
+                  <>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void openAddService(item)}>Adicionar serviço</button>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => { setPaymentMethod("pix"); setPaymentAppointment(item); }}>Concluir</button>
+                  </>
+                )}
+              </div>
+            </article>
+          ))}
+          {filtered.length === 0 && <p className="rounded-xl border border-[var(--dashboard-border)] p-8 text-center text-sm opacity-60">Nenhum agendamento encontrado.</p>}
+        </div>
+        <div className="table-wrap hidden md:block">
           <table>
             <colgroup>
               <col style={{ width: "220px" }} />
@@ -697,18 +893,27 @@ export default function AgendamentosPage() {
                       )}
 
                       {item.status === "Em andamento" && (
-                        <button
-                          type="button"
-                          className="secondary"
-                          disabled={updatingId === item.id}
-                          onClick={() => {
-                            alert("O botão Concluir foi acionado!");
-                            setPaymentMethod("pix");
-                            setPaymentAppointment(item);
-                          }}
-                        >
-                          Concluir
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={updatingId === item.id}
+                            onClick={() => void openAddService(item)}
+                          >
+                            Adicionar serviço
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={updatingId === item.id}
+                            onClick={() => {
+                              setPaymentMethod("pix");
+                              setPaymentAppointment(item);
+                            }}
+                          >
+                            Concluir
+                          </button>
+                        </>
                       )}
                     </div>
                   </td>
@@ -727,6 +932,98 @@ export default function AgendamentosPage() {
           )}
         </div>
       </section>
+      )}
+
+      {serviceAppointment && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !addingService) {
+              setServiceAppointment(null);
+            }
+          }}
+        >
+          <section
+            className="payment-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="service-modal-title"
+          >
+            <h2 id="service-modal-title">Adicionar serviço</h2>
+            <p className="muted">
+              Inclua um serviço solicitado durante o atendimento.
+            </p>
+
+            <div className="modal-field">
+              <span className="modal-label">Cliente</span>
+              <strong>{serviceAppointment.customer}</strong>
+            </div>
+
+            <div className="modal-field">
+              <span className="modal-label">Serviços atuais</span>
+              <strong>{serviceAppointment.service}</strong>
+              <span className="muted">Total atual: {money(serviceAppointment.price)}</span>
+            </div>
+
+            <label className="modal-field">
+              <span className="modal-label">Novo serviço</span>
+              <select
+                className="control"
+                value={selectedServiceId}
+                onChange={(event) => setSelectedServiceId(event.target.value)}
+                disabled={loadingServiceOptions || addingService}
+              >
+                <option value="">
+                  {loadingServiceOptions ? "Carregando serviços..." : "Selecione um serviço"}
+                </option>
+                {serviceOptions.map((service) => (
+                  <option key={service.id} value={service.id}>
+                    {service.name} — {money(service.price)} · {service.durationMinutes} min
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {!loadingServiceOptions && serviceOptions.length === 0 && (
+              <p className="muted">
+                Não há outros serviços ativos disponíveis para este profissional.
+              </p>
+            )}
+
+            {selectedServiceId && (
+              <div className="modal-field">
+                <span className="modal-label">Novo total previsto</span>
+                <div className="payment-value">
+                  {money(
+                    serviceAppointment.price +
+                      (serviceOptions.find((service) => service.id === selectedServiceId)?.price ?? 0)
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setServiceAppointment(null)}
+                disabled={addingService}
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void addSelectedService()}
+                disabled={!selectedServiceId || loadingServiceOptions || addingService}
+              >
+                {addingService ? "Adicionando..." : "Adicionar ao atendimento"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {paymentAppointment && (
         <div
