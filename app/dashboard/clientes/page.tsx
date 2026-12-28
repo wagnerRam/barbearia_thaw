@@ -466,6 +466,7 @@ export default function ClientesPage() {
               </p>
             </div>
           ) : (
+            <>
             <div className="space-y-3 p-4 md:hidden">
               {filteredClients.map((client) => (
                 <article key={client.id} className="rounded-xl border border-[var(--dashboard-border)] p-4">
@@ -559,6 +560,7 @@ export default function ClientesPage() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
       </div>
