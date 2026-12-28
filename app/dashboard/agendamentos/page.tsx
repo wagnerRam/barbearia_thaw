@@ -63,6 +63,11 @@ type PaymentRow = {
   paid_at: string | null;
 };
 
+type ProfessionalOption = {
+  id: string;
+  name: string;
+};
+
 const money = (value: number) =>
   value.toLocaleString("pt-BR", {
     style: "currency",
@@ -134,6 +139,7 @@ export default function AgendamentosPage() {
   const supabase = useMemo(() => createClient(), []);
 
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [professionals, setProfessionals] = useState<ProfessionalOption[]>([]);
   const [ready, setReady] = useState(false);
   const [loadingError, setLoadingError] = useState("");
   const [search, setSearch] = useState("");
@@ -220,6 +226,18 @@ export default function AgendamentosPage() {
 
     setAppointments(mapped);
 
+    const { data: professionalRows, error: professionalsError } = await supabase
+      .from("professionals")
+      .select("id, name")
+      .eq("active", true)
+      .order("name", { ascending: true });
+
+    if (professionalsError) {
+      console.error("Erro ao carregar profissionais:", professionalsError);
+    } else {
+      setProfessionals((professionalRows ?? []) as ProfessionalOption[]);
+    }
+
     // O faturamento considera somente pagamentos efetivamente recebidos.
     const { data: payments, error: paymentsError } = await supabase
       .from("payments")
@@ -251,11 +269,6 @@ export default function AgendamentosPage() {
   useEffect(() => {
     void loadAppointments();
   }, [loadAppointments]);
-
-  const professionals = useMemo(
-    () => Array.from(new Map(appointments.map((item) => [item.professionalId, { id: item.professionalId, name: item.professional }])).values()),
-    [appointments]
-  );
 
   useEffect(() => {
     const channel = supabase
