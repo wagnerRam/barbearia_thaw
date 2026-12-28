@@ -790,13 +790,15 @@ export default function AgendamentosPage() {
                 {item.status === "Agendado" && (
                   <>
                     <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Em andamento")}>Iniciar</button>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Cancelado")}>Cancelar</button>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Não compareceu")}>Não compareceu</button>
                   </>
                 )}
                 {item.status === "Em andamento" && (
-                  <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Concluído")}>Concluir</button>
-                )}
-                {(item.status === "Agendado" || item.status === "Em andamento") && (
-                  <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void changeStatus(item.id, "Cancelado")}>Cancelar</button>
+                  <>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => void openAddService(item)}>Adicionar serviço</button>
+                    <button type="button" className="secondary" disabled={updatingId === item.id} onClick={() => { setPaymentMethod("pix"); setPaymentAppointment(item); }}>Concluir</button>
+                  </>
                 )}
               </div>
             </article>
