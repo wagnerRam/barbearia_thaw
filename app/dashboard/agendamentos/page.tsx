@@ -21,6 +21,7 @@ type Appointment = {
   serviceIds: string[];
   date: string;
   time: string;
+  endTime: string;
   price: number;
   status: Status;
   notes: string;
@@ -137,6 +138,7 @@ export default function AgendamentosPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
   const [selectedDate, setSelectedDate] = useState("");
+  const [calendarMode, setCalendarMode] = useState<"Calendário" | "Lista">("Calendário");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [revenueToday, setRevenueToday] = useState(0);
   const [paymentAppointment, setPaymentAppointment] = useState<Appointment | null>(null);
@@ -147,8 +149,8 @@ export default function AgendamentosPage() {
   const [loadingServiceOptions, setLoadingServiceOptions] = useState(false);
   const [addingService, setAddingService] = useState(false);
 
-  const loadAppointments = useCallback(async () => {
-    setReady(false);
+  const loadAppointments = useCallback(async (showLoading = true) => {
+    if (showLoading) setReady(false);
     setLoadingError("");
 
     const { data, error } = await supabase
@@ -204,6 +206,7 @@ export default function AgendamentosPage() {
           .filter((id): id is string => Boolean(id)) ?? [],
         date: dateTime.date,
         time: dateTime.time,
+        endTime: dateParts(row.end_at).time,
         price:
           row.appointment_items?.reduce(
             (total, item) => total + Number(item.price_snapshot || 0),
@@ -247,6 +250,15 @@ export default function AgendamentosPage() {
   useEffect(() => {
     void loadAppointments();
   }, [loadAppointments]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel("thawblack-calendar-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, () => void loadAppointments(false))
+      .on("postgres_changes", { event: "*", schema: "public", table: "appointment_items" }, () => void loadAppointments(false))
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [supabase, loadAppointments]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
